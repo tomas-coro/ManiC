@@ -4,7 +4,7 @@ html{touch-action:manipulation;-webkit-text-size-adjust:100%;-webkit-tap-highlig
 button,.cell{touch-action:manipulation;-webkit-user-select:none;user-select:none}
 :root{
   --bg:#160a0c;--sf:#211114;--sf2:#2a1519;--ln:#3b1c21;--tx:#ecdcd4;--dm:#a8928c;--ac:#c0364b;--gold:#d4b06a;
-  --c-sesso:#d6405a;--c-pompino:#e0924c;--c-leccata:#e27aa0;--c-anale:#a766c4;--c-ditalini:#4fb3a9;
+  --c-sesso:#d6405a;--c-pompino:#e0924c;--c-leccata:#e27aa0;--c-anale:#a766c4;--c-ditalini:#4fb3a9;--c-spagnola:#6f9bd6;
   --sb:max(4px,calc(env(safe-area-inset-bottom) - 16px));--fd:"Bricolage Grotesque",sans-serif;--fb:"Sora",sans-serif;--r:12px;
 }
 button,input{font-family:inherit}

@@ -1,4 +1,4 @@
-export const TYPES=['sesso','pompino','leccata','anale','ditalini'];
+export const TYPES=['sesso','pompino','leccata','anale','ditalini','spagnola'];
 export const TOGETHER_SINCE='2026-04-22';
 export const MESI=['Gennaio','Febbraio','Marzo','Aprile','Maggio','Giugno','Luglio','Agosto','Settembre','Ottobre','Novembre','Dicembre'];
 export const GIORNI=['Domenica','Lunedì','Martedì','Mercoledì','Giovedì','Venerdì','Sabato'];
@@ -70,7 +70,7 @@ export function whoFromChoice(choice,mySlot){
   return slot===1?'p1':'p2';
 }
 
-const FLOW_SLOT1={sesso:'insieme',anale:'insieme',pompino:'ricevuto',leccata:'dato',ditalini:'dato'};
+const FLOW_SLOT1={sesso:'insieme',anale:'insieme',pompino:'ricevuto',leccata:'dato',ditalini:'dato',spagnola:'ricevuto'};
 
 export function flowOf(type,mySlot){
   const f=FLOW_SLOT1[type];

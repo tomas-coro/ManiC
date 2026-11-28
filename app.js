@@ -54,7 +54,7 @@ const st={
   m:now.getMonth(),
   sel:null,
   sheet:null,
-  counts:{sesso:0,pompino:0,leccata:0,anale:0,ditalini:0},
+  counts:{sesso:0,pompino:0,leccata:0,anale:0,ditalini:0,spagnola:0},
   addDate:null,
   editId:null,
   addMom:null,

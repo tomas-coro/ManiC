@@ -44,14 +44,14 @@ test('monthStats conta totale, giorni diversi e per tipo',()=>{
   const s=monthStats(ev);
   assert.equal(s.total,3);
   assert.equal(s.activeDays,2);
-  assert.deepEqual(s.counts,{sesso:2,pompino:1,leccata:0,anale:0,ditalini:0});
+  assert.deepEqual(s.counts,{sesso:2,pompino:1,leccata:0,anale:0,ditalini:0,spagnola:0});
 });
 
 test('monthStats su lista vuota',()=>{
   const s=monthStats([]);
   assert.equal(s.total,0);
   assert.equal(s.activeDays,0);
-  assert.deepEqual(s.counts,{sesso:0,pompino:0,leccata:0,anale:0,ditalini:0});
+  assert.deepEqual(s.counts,{sesso:0,pompino:0,leccata:0,anale:0,ditalini:0,spagnola:0});
 });
 
 test('daysSince e agoLabel',()=>{
@@ -86,7 +86,7 @@ test('whoFromChoice traduce la scelta in assoluto',()=>{
 });
 
 test('TYPES ha i 5 tipi nell\'ordine previsto',()=>{
-  assert.deepEqual(TYPES,['sesso','pompino','leccata','anale','ditalini']);
+  assert.deepEqual(TYPES,['sesso','pompino','leccata','anale','ditalini','spagnola']);
 });
 
 test('countsOnDay conta le ripetizioni dello stesso tipo nel giorno',()=>{
@@ -105,17 +105,19 @@ test('flowOf: per Tomas pompino ricevuto, leccata e ditalini dati, sesso e anale
   assert.equal(flowOf('ditalini',1),'dato');
   assert.equal(flowOf('sesso',1),'insieme');
   assert.equal(flowOf('anale',1),'insieme');
+  assert.equal(flowOf('spagnola',1),'ricevuto');
 });
 
 test('flowOf: per lei dato e ricevuto si invertono, insieme resta',()=>{
   assert.equal(flowOf('pompino',2),'dato');
   assert.equal(flowOf('leccata',2),'ricevuto');
   assert.equal(flowOf('ditalini',2),'ricevuto');
+  assert.equal(flowOf('spagnola',2),'dato');
   assert.equal(flowOf('sesso',2),'insieme');
 });
 
 test('balance somma dati, ricevuti, insieme e la differenza',()=>{
-  const counts={sesso:4,pompino:2,leccata:3,anale:1,ditalini:2};
+  const counts={sesso:4,pompino:2,leccata:3,anale:1,ditalini:2,spagnola:0};
   assert.deepEqual(balance(counts,1),{dati:5,ricevuti:2,insieme:5,diff:3});
   assert.deepEqual(balance(counts,2),{dati:2,ricevuti:5,insieme:5,diff:-3});
   assert.deepEqual(balance({},1),{dati:0,ricevuti:0,insieme:0,diff:0});
@@ -146,9 +148,9 @@ test('monthsStats raggruppa per mese, dal più recente, con conteggi',()=>{
 });
 
 test('deltas confronta mese e mese prima',()=>{
-  const cur={total:5,counts:{sesso:3,pompino:1,leccata:0,anale:0,ditalini:1}};
-  const prev={total:6,counts:{sesso:1,pompino:2,leccata:2,anale:0,ditalini:1}};
-  assert.deepEqual(deltas(cur,prev),{sesso:2,pompino:-1,leccata:-2,anale:0,ditalini:0,total:-1});
+  const cur={total:5,counts:{sesso:3,pompino:1,leccata:0,anale:0,ditalini:1,spagnola:0}};
+  const prev={total:6,counts:{sesso:1,pompino:2,leccata:2,anale:0,ditalini:1,spagnola:0}};
+  assert.deepEqual(deltas(cur,prev),{sesso:2,pompino:-1,leccata:-2,anale:0,ditalini:0,spagnola:0,total:-1});
 });
 
 test('daysTogether dal 22 aprile 2026',()=>{
@@ -234,8 +236,8 @@ test('MOMENTS ha le 4 fasce in ordine',()=>{
   assert.deepEqual(MOMENTS.map(m=>m.k),['mat','pom','ser','not']);
 });
 
-test('whoOf: pompino a p1, leccata e ditalini a p2, sesso e anale both',()=>{
-  assert.deepEqual(TYPES.map(whoOf),['both','p1','p2','both','p2']);
+test('whoOf: pompino e spagnola a p1, leccata e ditalini a p2, sesso e anale both',()=>{
+  assert.deepEqual(TYPES.map(whoOf),['both','p1','p2','both','p2','p1']);
 });
 
 test('momentCounts conta per fascia, filtra per mese e tiene a parte gli atti senza fascia',()=>{
