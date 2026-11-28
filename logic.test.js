@@ -310,8 +310,8 @@ test('records senza eventi: serie e pausa a zero',()=>{
   assert.equal(r.bestMonth.key,null);
 });
 
-test('IDEA_CATS e IDEA_EMOJI: 6 categorie, 11 emoji',()=>{
-  assert.deepEqual(IDEA_CATS,['Atti','Posizioni','Luoghi','Fantasie','Kink','Altro']);
+test('IDEA_CATS e IDEA_EMOJI: 7 categorie, 11 emoji',()=>{
+  assert.deepEqual(IDEA_CATS,['Atti','Posizioni','Luoghi','Fantasie','Kink','Esperienze','Altro']);
   assert.equal(IDEA_EMOJI.length,11);
 });
 

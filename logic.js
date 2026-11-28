@@ -290,7 +290,7 @@ export function records(events,startIso,todayIso){
   return {currentStreak:current,longestGap:gap,bestMonth,bestDay:best,longestStreak:longest,favWeekday:max>0?wd.indexOf(max):null,favCount:max,activeDays:dates.length,totalDays:Math.round((day(todayIso)-day(startIso))/DAY)+1};
 }
 
-export const IDEA_CATS=['Atti','Posizioni','Luoghi','Fantasie','Kink','Altro'];
+export const IDEA_CATS=['Atti','Posizioni','Luoghi','Fantasie','Kink','Esperienze','Altro'];
 export const IDEA_EMOJI=['❤️','🔥','😈','🛏️','🚿','🍷','🕯️','🎭','🪢','💋','🌙'];
 
 export function splitIdeas(ideas,cat){

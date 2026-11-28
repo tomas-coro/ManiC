@@ -716,8 +716,8 @@ function ideasSkeleton(){
   return [0,1,2].map(()=>'<div class="idc" aria-hidden="true"><i class="sk" style="height:16px;width:'+(50+Math.floor(Math.random()*30))+'%"></i><i class="sk" style="height:10px;width:35%;margin-top:8px"></i></div>').join('');
 }
 
-const FOLDER_EMO={'Atti':'💋','Posizioni':'🤸','Luoghi':'📍','Fantasie':'💭','Kink':'⛓️','Altro':'➕'};
-const FOLDER_CLR={'Atti':'var(--c-sesso)','Posizioni':'var(--c-pompino)','Luoghi':'var(--c-ditalini)','Fantasie':'var(--c-anale)','Kink':'var(--c-leccata)','Altro':'var(--dm)'};
+const FOLDER_EMO={'Atti':'💋','Posizioni':'🤸','Luoghi':'📍','Fantasie':'💭','Kink':'⛓️','Esperienze':'🌟','Altro':'➕'};
+const FOLDER_CLR={'Atti':'var(--c-sesso)','Posizioni':'var(--c-pompino)','Luoghi':'var(--c-ditalini)','Fantasie':'var(--c-anale)','Kink':'var(--c-leccata)','Esperienze':'var(--gold)','Altro':'var(--dm)'};
 const CHECK_SVG='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg>';
 
 function folderCard(f){
