@@ -339,3 +339,107 @@ test('lastEmoji: prende l\'ultima emoji, anche composta, e ignora il testo',()=>
   assert.equal(lastEmoji('abc'),'');
   assert.equal(lastEmoji(''),'');
 });
+
+import {periodBounds,prevPeriodKey,periodRecap,recapPeriods,dueRecaps,ideasRecap} from './logic.js';
+
+const ev=(d,type='sesso',moment=null)=>({event_date:d,type,moment});
+
+test('periodBounds mese e anno',()=>{
+  assert.deepEqual(periodBounds('2026-02'),{kind:'month',y:2026,m:1,from:'2026-02-01',to:'2026-02-28'});
+  assert.deepEqual(periodBounds('2026'),{kind:'year',y:2026,m:null,from:'2026-01-01',to:'2026-12-31'});
+});
+
+test('prevPeriodKey salta anno e mese',()=>{
+  assert.equal(prevPeriodKey('2026-01'),'2025-12');
+  assert.equal(prevPeriodKey('2026'),'2025');
+});
+
+test('periodRecap conta totale, giorni attivi e atto preferito',()=>{
+  const e=[ev('2026-10-03'),ev('2026-10-03','pompino'),ev('2026-10-10'),ev('2026-09-01')];
+  const r=periodRecap(e,'2026-10','2026-04-22','2026-11-02');
+  assert.equal(r.total,3);
+  assert.equal(r.activeDays,2);
+  assert.equal(r.days,31);
+  assert.deepEqual(r.fav,{type:'sesso',n:2,pct:67});
+  assert.deepEqual(r.bestDay,{iso:'2026-10-03',n:2});
+  assert.deepEqual(r.topDays,[{iso:'2026-10-10',n:1}]);
+});
+
+test('periodRecap: mese vuoto, nessun record',()=>{
+  const r=periodRecap([],'2026-10','2026-04-22','2026-11-02');
+  assert.equal(r.total,0);
+  assert.equal(r.fav,null);
+  assert.equal(r.bestDay,null);
+  assert.equal(r.moments.fav,null);
+  assert.equal(r.streak.len,0);
+  assert.equal(r.prev,null);
+});
+
+test('periodRecap: pareggio del giorno record vince il primo',()=>{
+  const e=[ev('2026-10-05'),ev('2026-10-02')];
+  assert.equal(periodRecap(e,'2026-10','2026-04-22','2026-11-02').bestDay.iso,'2026-10-02');
+});
+
+test('periodRecap: fasce con null e percentuali sugli atti con fascia',()=>{
+  const e=[ev('2026-10-01','sesso','ser'),ev('2026-10-02','sesso','ser'),ev('2026-10-03','sesso','mat'),ev('2026-10-04')];
+  const m=periodRecap(e,'2026-10','2026-04-22','2026-11-02').moments;
+  assert.equal(m.withMoment,3);
+  assert.equal(m.none,1);
+  assert.equal(m.fav,'ser');
+  assert.equal(m.pct.ser,67);
+  assert.equal(m.pct.mat,33);
+});
+
+test('periodRecap: serie piu lunga con inizio e fine',()=>{
+  const e=[ev('2026-10-01'),ev('2026-10-05'),ev('2026-10-06'),ev('2026-10-07'),ev('2026-10-20')];
+  assert.deepEqual(periodRecap(e,'2026-10','2026-04-22','2026-11-02').streak,{len:3,from:'2026-10-05',to:'2026-10-07'});
+});
+
+test('periodRecap: primo mese parziale parte da together_since e non ha confronto',()=>{
+  const r=periodRecap([ev('2026-04-23')],'2026-04','2026-04-22','2026-05-02');
+  assert.equal(r.days,9);
+  assert.equal(r.prev,null);
+  assert.equal(r.series.length,1);
+});
+
+test('periodRecap: confronto e ultimi mesi a zero',()=>{
+  const e=[ev('2026-10-01'),ev('2026-08-01'),ev('2026-08-02')];
+  const r=periodRecap(e,'2026-10','2026-04-22','2026-11-02');
+  assert.equal(r.prev,null);
+  const r2=periodRecap([...e,ev('2026-09-05')],'2026-10','2026-04-22','2026-11-02');
+  assert.deepEqual(r2.prev,{key:'2026-09',total:1});
+  assert.deepEqual(r2.series.map(x=>x.total),[0,0,0,2,1,1]);
+});
+
+test('periodRecap anno: mese migliore e anno prima assente',()=>{
+  const e=[ev('2026-08-01'),ev('2026-08-02'),ev('2026-08-03'),ev('2026-05-01')];
+  const r=periodRecap(e,'2026','2026-04-22','2026-12-31');
+  assert.equal(r.total,4);
+  assert.deepEqual(r.bestMonth,{m:7,n:3,pct:75});
+  assert.equal(r.prev,null);
+  assert.equal(r.days,254);
+});
+
+test('recapPeriods: solo periodi chiusi, anni prima dei suoi mesi',()=>{
+  const e=[ev('2026-10-01'),ev('2026-11-05'),ev('2027-01-02')];
+  const rows=recapPeriods(e,'2026-04-22','2027-02-10');
+  assert.deepEqual(rows.map(r=>r.key),['2027-01','2026','2026-11','2026-10']);
+  assert.deepEqual(recapPeriods(e,'2026-04-22','2026-11-20').map(r=>r.key),['2026-10']);
+});
+
+test('dueRecaps: a gennaio anno e dicembre',()=>{
+  const rows=[{key:'2027-01'},{key:'2026'},{key:'2026-12'}];
+  assert.deepEqual(dueRecaps(rows,'2027-01-01'),['2026','2026-12']);
+  assert.deepEqual(dueRecaps(rows,'2027-02-01'),['2027-01']);
+  assert.deepEqual(dueRecaps([],'2027-02-01'),[]);
+});
+
+test('ideasRecap: totale, fatte nel periodo, restano e gia fatte prima',()=>{
+  const mk=(c,d)=>({created_at:c+'T10:00:00Z',done_on:d});
+  const ideas=[mk('2026-09-01','2026-09-15'),mk('2026-09-02','2026-10-03'),mk('2026-09-03',null),mk('2026-10-20',null),mk('2026-11-05','2026-11-06')];
+  const r=ideasRecap(ideas,'2026-10');
+  assert.equal(r.total,4);
+  assert.equal(r.done.length,1);
+  assert.equal(r.before,1);
+  assert.equal(r.left,2);
+});

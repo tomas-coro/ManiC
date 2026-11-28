@@ -1,5 +1,6 @@
-import {TYPES,MESI,GIORNI,DOW,isoDate,monthGrid,monthRange,typesOnDay,countsOnDay,monthStats,daysSince,agoLabel,flowOf,MOMENTS,fasciaOf,whoOf,TOGETHER_SINCE,balance,monthKey,monthsStats,prevMonthKey,prevOf,daysTogether,togetherLabel,heatMap,weekdayCounts,records,momentCounts,searchNotes,IDEA_CATS,IDEA_EMOJI,splitIdeas,lastEmoji} from './logic.js';
+import {periodRecap,recapPeriods,dueRecaps,ideasRecap,TYPES,MESI,GIORNI,DOW,isoDate,monthGrid,monthRange,typesOnDay,countsOnDay,monthStats,daysSince,agoLabel,flowOf,MOMENTS,fasciaOf,whoOf,TOGETHER_SINCE,balance,monthKey,monthsStats,prevMonthKey,prevOf,daysTogether,togetherLabel,heatMap,weekdayCounts,records,momentCounts,searchNotes,IDEA_CATS,IDEA_EMOJI,splitIdeas,lastEmoji} from './logic.js';
 import {SPRITE} from './icons.js';
+import {recapCards,recapEntry,recapRows,storyOpen,recapStoryInner} from './recap.js';
 import * as api from './api.js';
 import {fetchSignature,shortVersion} from './update.js';
 import {saveCache,loadCache,clearCache} from './cache.js';
@@ -48,7 +49,8 @@ const st={
   statsDay:null,
   heatF:null,
   heatMo:null,
-  recapOff:false,
+  recapSeen:null,
+  story:null,
   lastDate:null,
   y:now.getFullYear(),
   m:now.getMonth(),
@@ -98,6 +100,7 @@ const BARS='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="
 const CAL='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M8 3v4M16 3v4M4 10h16"/></svg>';
 const BULB='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/></svg>';
 const RECAP_KEY='manic-recap';
+const SEEN_KEY='manic-recap-seen';
 const EMOJI_KEY='manic-emoji';
 
 function names(){
@@ -376,9 +379,32 @@ function settings(){
     +'<p class="s-ft">ManiC &middot; solo per voi due</p>';
 }
 
-function recapSeen(){
-  if(st.recapOff) return true;
-  try{return localStorage.getItem(RECAP_KEY)===monthKey(todayIso);}catch{return false;}
+function seenRecaps(){
+  if(st.recapSeen) return st.recapSeen;
+  let l=[];
+  try{
+    const v=JSON.parse(localStorage.getItem(SEEN_KEY)||'[]');
+    if(Array.isArray(v)) l=v.filter(x=>typeof x==='string');
+    if(localStorage.getItem(RECAP_KEY)===monthKey(todayIso)) l.push(prevMonthKey(now.getFullYear(),now.getMonth()));
+  }catch(err){
+    console.warn('riepiloghi visti illeggibili',err);
+  }
+  st.recapSeen=l;
+  return l;
+}
+
+function markRecapSeen(key){
+  const l=seenRecaps();
+  if(l.includes(key)) return;
+  l.push(key);
+  try{localStorage.setItem(SEEN_KEY,JSON.stringify(l.slice(-40)));}catch(err){console.warn('riepilogo non memorizzato',err);}
+}
+
+function recapState(){
+  if(!st.all||!st.me) return {rows:[],due:[]};
+  const rows=recapPeriods(st.all,since(),todayIso);
+  const seen=seenRecaps();
+  return {rows,due:dueRecaps(rows,todayIso).filter(k=>!seen.includes(k))};
 }
 
 function dl(a,b){
@@ -644,9 +670,7 @@ function statsBody(){
 }
 
 function recapPending(){
-  if(!st.all||!st.me||recapSeen()) return false;
-  const pk=prevMonthKey(now.getFullYear(),now.getMonth());
-  return st.all.some(e=>monthKey(e.event_date)===pk);
+  return recapState().due.length>0;
 }
 
 function customEmoji(){
@@ -799,7 +823,7 @@ const BACK=t=>'<div class="hd hd-back"><button class="gear" data-act="tab-cal" a
 const body=h=>h?'<div class="sb">'+h+'</div>':'';
 
 function statsParts(){
-  return [['hd',BACK('Statistiche')],['banner',banner()],['offline',offlineBar()],['recap',st.statsView==='mese'?recapHtml():''],['body',body(statsBody())]];
+  return [['hd',BACK('Statistiche')],['banner',banner()],['offline',offlineBar()],['recap',recapHtml()],['body',body(statsBody())],['rows',recapListHtml()]];
 }
 
 function hl(note,ranges){
@@ -839,16 +863,23 @@ function settingsParts(){
 }
 
 function recapHtml(){
-  if(!st.all||!st.me||recapSeen()) return '';
-  const list=monthsStats(st.all);
-  const pk=prevMonthKey(now.getFullYear(),now.getMonth());
-  const i=list.findIndex(x=>x.key===pk);
-  if(i<0) return '';
-  const c=list[i];
-  const p=prevOf(list,i);
-  return '<div class="rc sx"><button class="x" data-act="recap-x" aria-label="Chiudi riepilogo">&times;</button><div class="eb">Riepilogo di '+MESI[c.m].toLowerCase()+'</div>'
-    +'<div class="rc-top"><span class="big">'+c.total+'</span><span class="rc-l">atti in '+c.activeDays+(c.activeDays===1?' giorno':' giorni')+'</span>'+dl(c.total,p?p.total:null)+'</div>'
-    +'<button class="link rc-go" data-act="recap-open" data-v="'+c.key+'">Vedi i dettagli</button></div>';
+  const {due}=recapState();
+  return due.length?recapEntry(periodRecap(st.all,due[0],since(),todayIso)):'';
+}
+
+function recapListHtml(){
+  const {rows,due}=recapState();
+  return recapRows(rows,due);
+}
+
+function storyCards(){
+  if(!st.story||!st.all||!st.me) return [];
+  const key=st.story.key;
+  const r=periodRecap(st.all,key,since(),todayIso);
+  if(!r.total) return [];
+  const ideas=st.ideas?{status:'ok',data:ideasRecap(st.ideas,key)}:st.ideasErr?{status:'off',msg:st.ideasErr}:{status:'loading'};
+  const end=key.length===4&&todayIso>key+'-12-31'?key+'-12-31':todayIso;
+  return recapCards(r,{ideas,together:daysTogether(since(),end)});
 }
 
 function skFilters(){
@@ -975,6 +1006,36 @@ function appShell(){
   return phone;
 }
 
+function syncStory(phone,main){
+  const cards=storyCards();
+  if(st.story&&!cards.length) st.story=null;
+  let node=phone.querySelector(':scope > .story');
+  [main,phone.querySelector(':scope > .tabs'),phone.querySelector(':scope > .fab')].forEach(n=>{if(n) n.inert=!!st.story;});
+  if(!st.story){
+    if(node){
+      node.remove();
+      const back=main.querySelector('[data-act="story-open"]');
+      if(back) back.focus({preventScroll:true});
+    }
+    return;
+  }
+  st.story.i=Math.max(0,Math.min(st.story.i,cards.length-1));
+  if(!node){
+    phone.insertAdjacentHTML('beforeend',storyOpen(st.story.key)+'</div>');
+    node=phone.lastElementChild;
+  }
+  const h=recapStoryInner(st.story.key,cards,st.story.i);
+  if(node._h!==h){
+    node.innerHTML=h;
+    node._h=h;
+    if(st.story.focus){
+      const to=node.querySelector('[data-act="'+(st.story.act||'story-next')+'"]')||node.querySelector('[data-act="story-close"]');
+      if(to) to.focus({preventScroll:true});
+      st.story.focus=false;
+    }
+  }
+}
+
 function renderApp(){
   const phone=appShell();
   const main=phone.firstElementChild;
@@ -1004,6 +1065,8 @@ function renderApp(){
   if(tb) phone.style.setProperty('--tabh',tb.offsetHeight+'px');
   root.querySelectorAll('.cell.sel').forEach(c=>c.classList.remove('sel'));
   const open=(page==='cal'&&(st.sheet==='day'||st.sheet==='add')&&st.sel)||(page==='ideas'&&st.sheet==='idea'&&!!st.idea);
+  if(page!=='stats') st.story=null;
+  syncStory(phone,main);
   let sheet=phone.querySelector(':scope > .sheet:not(.closing)');
   if(open){
     if(!sheet){
@@ -1048,6 +1111,7 @@ function hideSplash(){
 
 function render(){
   if(st.screen!=='boot') hideSplash();
+  if(st.screen!=='app') st.story=null;
   if(st.screen==='app'){
     renderApp();
   }else{
@@ -1254,7 +1318,7 @@ async function signOutNow(){
   localStorage.removeItem('manic-pin-len');
   clearFails(localStorage);
   allGen++;
-  Object.assign(st,{screen:'login',session:null,offline:false,fromCache:false,syncAt:null,members:[],me:null,events:[],all:null,allErr:'',allLoading:false,page:null,editName:null,since:null,editSince:false,pwOpen:false,statsView:'mese',statsMo:null,statsDay:null,heatF:null,heatMo:null,recapOff:false,sheet:null,pin:'',pinFirst:'',pinBusy:false,forgot:false,error:''});
+  Object.assign(st,{screen:'login',session:null,offline:false,fromCache:false,syncAt:null,members:[],me:null,events:[],all:null,allErr:'',allLoading:false,page:null,editName:null,since:null,editSince:false,pwOpen:false,statsView:'mese',statsMo:null,statsDay:null,heatF:null,heatMo:null,recapSeen:null,story:null,sheet:null,pin:'',pinFirst:'',pinBusy:false,forgot:false,error:''});
 }
 
 function autoMom(){
@@ -1402,10 +1466,17 @@ async function handle(act,t){
     if(st.y!==yy||st.m!==mm-1){st.y=yy;st.m=mm-1;loadAll();}
   }
   else if(act==='retry-stats'){loadStats();}
-  else if(act==='recap-open'){st.statsView='mese';st.statsMo=t.dataset.v;st.statsDay=null;}
+  else if(act==='story-open'){
+    st.story={key:t.dataset.v,i:0,focus:true,act:'story-next'};
+    markRecapSeen(t.dataset.v);
+    if(!st.ideas){st.ideasErr='';loadIdeas(true);}
+  }
+  else if(act==='story-close'){st.story=null;}
+  else if(act==='story-next'&&st.story){st.story.i++;st.story.focus=true;st.story.act='story-next';}
+  else if(act==='story-prev'&&st.story){st.story.i=Math.max(0,st.story.i-1);st.story.focus=true;st.story.act='story-prev';}
   else if(act==='recap-x'){
-    st.recapOff=true;
-    try{localStorage.setItem(RECAP_KEY,monthKey(todayIso));}catch(err){console.warn('riepilogo non memorizzato',err);}
+    const k=recapState().due[0];
+    if(k) markRecapSeen(k);
   }
   else if(act==='sv'){st.statsView=t.dataset.v;}
   else if(act==='smp'||act==='smn'){
@@ -1691,7 +1762,7 @@ root.addEventListener('touchend',async e=>{
   if(t0.sheet){
     if(dy>CLOSE_DRAG&&dy>Math.abs(dx)*1.5&&t0.top===0) act=st.sheet==='add'?'cancel':'close';
     else if(t0.drag==='sheet') springBack(root.querySelector('.sheet:not(.closing)'));
-  }else if(st.page&&!st.sheet&&dx>SWIPE&&dx>Math.abs(dy)*1.5) act='tab-cal';
+  }else if(st.page&&!st.sheet&&!st.story&&dx>SWIPE&&dx>Math.abs(dy)*1.5) act='tab-cal';
   if(!act) return;
   try{await handle(act,null);}catch(err){showError(err);}
 },{passive:true});
@@ -1768,6 +1839,14 @@ if('serviceWorker' in navigator){
 
 setInterval(()=>{if(!document.hidden) checkUpdate(false);},120000);
 let hiddenAt=0;
+document.addEventListener('keydown',e=>{
+  if(!st.story||st.screen!=='app') return;
+  const act=e.key==='Escape'?'story-close':e.key==='ArrowRight'?'story-next':e.key==='ArrowLeft'?'story-prev':null;
+  if(!act) return;
+  e.preventDefault();
+  handle(act,null).catch(showError);
+});
+
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden){
     hiddenAt=Date.now();

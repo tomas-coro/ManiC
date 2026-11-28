@@ -306,3 +306,116 @@ export function lastEmoji(text){
   const found=seg.filter(x=>/\p{Extended_Pictographic}/u.test(x));
   return found.length?found[found.length-1]:'';
 }
+
+const DAY_MS=864e5;
+const utcDay=iso=>{const [y,m,d]=iso.split('-').map(Number);return Date.UTC(y,m-1,d);};
+const isoOfDay=t=>new Date(t).toISOString().slice(0,10);
+const pctOf=(n,tot)=>tot?Math.round(n/tot*100):0;
+
+export function periodBounds(key){
+  const [y,m]=key.split('-').map(Number);
+  if(m===undefined) return {kind:'year',y,m:null,from:y+'-01-01',to:y+'-12-31'};
+  return {kind:'month',y,m:m-1,from:isoDate(y,m-1,1),to:isoDate(y,m-1,new Date(y,m,0).getDate())};
+}
+
+export function prevPeriodKey(key){
+  const [y,m]=key.split('-').map(Number);
+  return m===undefined?String(y-1):prevMonthKey(y,m-1);
+}
+
+function inPeriod(iso,key){
+  return iso.startsWith(key);
+}
+
+function longestRun(dates){
+  let best={len:0,from:null,to:null};
+  let run=0;
+  let start=null;
+  let prev=null;
+  dates.forEach(iso=>{
+    const t=utcDay(iso);
+    if(prev!==null&&t-prev===DAY_MS) run++;
+    else{run=1;start=iso;}
+    if(run>best.len) best={len:run,from:start,to:iso};
+    prev=t;
+  });
+  return best;
+}
+
+export function periodRecap(events,key,sinceIso,todayIso){
+  const b=periodBounds(key);
+  const evs=events.filter(e=>inPeriod(e.event_date,key));
+  const from=b.from<sinceIso?sinceIso:b.from;
+  const to=b.to>todayIso?todayIso:b.to;
+  const days=Math.max(0,Math.round((utcDay(to)-utcDay(from))/DAY_MS)+1);
+  const st=monthStats(evs);
+  const perDay={};
+  evs.forEach(e=>{perDay[e.event_date]=(perDay[e.event_date]||0)+1;});
+  const dates=Object.keys(perDay).sort();
+  const byCount=dates.slice().sort((a,c)=>perDay[c]-perDay[a]||(a<c?-1:1));
+  const bestDay=byCount.length?{iso:byCount[0],n:perDay[byCount[0]]}:null;
+  const topDays=byCount.slice(1,4).map(iso=>({iso,n:perDay[iso]}));
+  const favType=TYPES.reduce((a,t)=>st.counts[t]>(a?st.counts[a]:0)?t:a,null);
+  const mom={mat:0,pom:0,ser:0,not:0};
+  let none=0;
+  evs.forEach(e=>{if(e.moment&&e.moment in mom) mom[e.moment]++;else none++;});
+  const withMoment=mom.mat+mom.pom+mom.ser+mom.not;
+  const momMax=Math.max(mom.mat,mom.pom,mom.ser,mom.not);
+  const momFav=momMax>0?MOMENTS.find(x=>mom[x.k]===momMax).k:null;
+  const momPct={};
+  MOMENTS.forEach(x=>{momPct[x.k]=pctOf(mom[x.k],withMoment);});
+  const perMonth=Array(12).fill(0);
+  if(b.kind==='year') evs.forEach(e=>{perMonth[Number(e.event_date.slice(5,7))-1]++;});
+  const bestM=Math.max(...perMonth);
+  const bestMonth=b.kind==='year'&&bestM>0?{m:perMonth.indexOf(bestM),n:bestM,pct:pctOf(bestM,st.total)}:null;
+  const prevKey=prevPeriodKey(key);
+  const prevTotal=events.filter(e=>inPeriod(e.event_date,prevKey)).length;
+  const hasPrev=prevTotal>0&&prevKey+(b.kind==='year'?'-12-31':'-31')>=sinceIso;
+  let series=null;
+  if(b.kind==='month'){
+    series=[];
+    let k=key;
+    for(let i=0;i<6&&periodBounds(k).to>=sinceIso;i++){
+      series.unshift({key:k,m:periodBounds(k).m,total:events.filter(e=>inPeriod(e.event_date,k)).length});
+      k=prevPeriodKey(k);
+    }
+  }
+  return {key,kind:b.kind,y:b.y,m:b.m,from,to,days,total:st.total,activeDays:st.activeDays,counts:st.counts,
+    fav:favType&&st.counts[favType]>0?{type:favType,n:st.counts[favType],pct:pctOf(st.counts[favType],st.total)}:null,
+    bestDay,topDays,
+    moments:{...mom,none,withMoment,fav:momFav,pct:momPct},
+    streak:longestRun(dates),perMonth,bestMonth,
+    prev:hasPrev?{key:prevKey,total:prevTotal}:null,series,dayCounts:perDay};
+}
+
+export function recapPeriods(events,sinceIso,todayIso){
+  const thisMonth=monthKey(todayIso);
+  const thisYear=todayIso.slice(0,4);
+  const months=new Set();
+  const years=new Set();
+  events.forEach(e=>{
+    const k=monthKey(e.event_date);
+    if(k<thisMonth) months.add(k);
+    if(k.slice(0,4)<thisYear) years.add(k.slice(0,4));
+  });
+  const rows=[];
+  months.forEach(k=>rows.push({key:k,kind:'month',sort:k,total:events.filter(e=>inPeriod(e.event_date,k)).length}));
+  years.forEach(k=>rows.push({key:k,kind:'year',sort:k+'-13',total:events.filter(e=>inPeriod(e.event_date,k)).length}));
+  return rows.sort((a,b)=>a.sort<b.sort?1:-1);
+}
+
+export function dueRecaps(rows,todayIso){
+  const [y,m]=todayIso.split('-').map(Number);
+  const wanted=[];
+  if(m===1) wanted.push(String(y-1));
+  wanted.push(prevMonthKey(y,m-1));
+  return wanted.filter(k=>rows.some(r=>r.key===k));
+}
+
+export function ideasRecap(ideas,key){
+  const b=periodBounds(key);
+  const made=ideas.filter(i=>i.created_at.slice(0,10)<=b.to);
+  const doneBy=made.filter(i=>i.done_on&&i.done_on<=b.to);
+  const done=made.filter(i=>i.done_on&&i.done_on>=b.from&&i.done_on<=b.to).sort((a,c)=>a.done_on<c.done_on?1:a.done_on>c.done_on?-1:0);
+  return {total:made.length,done,left:made.length-doneBy.length,before:doneBy.length-done.length};
+}
