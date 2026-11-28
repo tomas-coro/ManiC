@@ -889,9 +889,11 @@ const MENU_IDEA='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stro
 
 const menuBack=()=>st.menu?'<div class="amb" data-act="plus-close"></div>':'';
 
+const MENU_IDEA_FULL='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h10l4 4v12H5z"/><path d="M15 4v4h4M8 13h8M8 17h5"/></svg>';
+
 function menuHtml(){
   if(!st.menu) return '';
-  return '<div class="am" role="menu"><button role="menuitem" data-act="quick"><span class="ai">'+MENU_ATTO+'</span><span><b>Segna un atto</b><small>oggi o un altro giorno</small></span></button><button role="menuitem" data-act="plus-idea"><span class="ai">'+MENU_IDEA+'</span><span><b>Nuova idea</b><small>scrivila nella lista</small></span></button></div>';
+  return '<div class="am" role="menu"><button role="menuitem" data-act="quick"><span class="ai">'+MENU_ATTO+'</span><span><b>Segna un atto</b><small>oggi o un altro giorno</small></span></button><button role="menuitem" data-act="plus-idea"><span class="ai">'+MENU_IDEA+'</span><span><b>Nuova idea</b><small>scrivila nella lista</small></span></button><button role="menuitem" data-act="plus-idea-full"><span class="ai">'+MENU_IDEA_FULL+'</span><span><b>Idea completa</b><small>emoji, nota e cartelle</small></span></button></div>';
 }
 
 const BACK=t=>'<div class="hd hd-back"><button class="gear" data-act="tab-cal" aria-label="Torna al calendario">&lsaquo;</button><h1 class="pg-t">'+t+'</h1><span></span></div>';
@@ -1139,7 +1141,7 @@ function renderApp(){
   const tb=phone.querySelector(':scope > .tabs');
   if(tb) phone.style.setProperty('--tabh',tb.offsetHeight+'px');
   root.querySelectorAll('.cell.sel').forEach(c=>c.classList.remove('sel'));
-  const open=(page==='cal'&&(st.sheet==='day'||st.sheet==='add')&&st.sel)||(page==='ideas'&&st.sheet==='idea'&&!!st.idea);
+  const open=(page==='cal'&&(st.sheet==='day'||st.sheet==='add')&&st.sel)||(st.sheet==='idea'&&!!st.idea);
   if(page!=='stats') st.story=null;
   syncStory(phone,main);
   if(st.focusQa){
@@ -1523,6 +1525,14 @@ async function handle(act,t){
     if(!st.me) return;
     st.menu=false;st.page='ideas';st.sheet=null;st.error='';st.focusQa=true;
     if(!st.ideas) await loadIdeas(false);
+  }
+  else if(act==='plus-idea-full'){
+    if(!st.me) return;
+    st.menu=false;
+    if(!st.ideas) await loadIdeas(true);
+    if(!st.ideas){showError(new Error(st.ideasErr||'Idee non caricate'));return;}
+    openIdea(null);
+    if(st.page!=='ideas') st.idea.cats=[];
   }
   else if(act==='qi-add'){
     if(st.offline){showError(new Error(OFFLINE_MSG));return;}
