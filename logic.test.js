@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {TYPES,pad,isoDate,flowOf,balance,monthKey,monthsStats,prevMonthKey,deltas,prevOf,daysTogether,togetherLabel,monthGrid,monthRange,typesOnDay,countsOnDay,monthStats,daysSince,agoLabel,whoLabel,whoFromChoice,MOMENTS,fasciaOf,whoOf,heatMap,weekdayCounts,records,momentCounts,searchNotes} from './logic.js';
+import {TYPES,pad,isoDate,flowOf,balance,monthKey,monthsStats,prevMonthKey,deltas,prevOf,daysTogether,togetherLabel,monthGrid,monthRange,typesOnDay,countsOnDay,monthStats,daysSince,agoLabel,whoLabel,whoFromChoice,MOMENTS,fasciaOf,whoOf,heatMap,weekdayCounts,records,momentCounts,searchNotes,IDEA_CATS,IDEA_EMOJI,splitIdeas,lastEmoji} from './logic.js';
 
 test('pad aggiunge lo zero',()=>{
   assert.equal(pad(3),'03');
@@ -288,4 +288,54 @@ test('searchNotes: tutte le occorrenze, query corta o vuota = nessun risultato',
   assert.deepEqual(searchNotes(ev,'a'),[]);
   assert.deepEqual(searchNotes(ev,'   '),[]);
   assert.deepEqual(searchNotes(ev,''),[]);
+});
+
+test('records: serie attuale, pausa piu lunga, mese migliore',()=>{
+  const ev=[{event_date:'2026-10-02'},{event_date:'2026-10-03'},{event_date:'2026-11-10'},{event_date:'2026-11-11'},{event_date:'2026-11-12'},{event_date:'2026-11-12'}];
+  const r=records(ev,'2026-10-01','2026-11-13');
+  assert.equal(r.currentStreak,3);
+  assert.equal(r.longestGap,37);
+  assert.deepEqual(r.bestMonth,{key:'2026-11',n:4});
+  assert.equal(records(ev,'2026-10-01','2026-11-14').currentStreak,0);
+  assert.equal(records(ev,'2026-10-01','2026-11-14').longestGap,37);
+  const short=[{event_date:'2026-11-01'},{event_date:'2026-11-03'}];
+  assert.equal(records(short,'2026-11-01','2026-11-04').longestGap,1);
+  assert.equal(records(short,'2026-11-01','2026-11-20').longestGap,16);
+});
+
+test('records senza eventi: serie e pausa a zero',()=>{
+  const r=records([],'2026-11-01','2026-11-19');
+  assert.equal(r.currentStreak,0);
+  assert.equal(r.longestGap,0);
+  assert.equal(r.bestMonth.key,null);
+});
+
+test('IDEA_CATS e IDEA_EMOJI: 6 categorie, 11 emoji',()=>{
+  assert.deepEqual(IDEA_CATS,['Atti','Posizioni','Luoghi','Fantasie','Kink','Altro']);
+  assert.equal(IDEA_EMOJI.length,11);
+});
+
+test('splitIdeas: da fare per recenza, fatte per data, filtro per categoria multipla',()=>{
+  const l=[
+    {id:1,cats:['Luoghi','Atti'],created_at:'2026-11-01',done_on:null},
+    {id:2,cats:['Kink'],created_at:'2026-11-03',done_on:null},
+    {id:3,cats:['Luoghi'],created_at:'2026-11-02',done_on:'2026-11-20'},
+    {id:4,cats:['Luoghi'],created_at:'2026-11-04',done_on:'2026-11-25'}
+  ];
+  const all=splitIdeas(l,null);
+  assert.deepEqual(all.todo.map(i=>i.id),[2,1]);
+  assert.deepEqual(all.done.map(i=>i.id),[4,3]);
+  const luoghi=splitIdeas(l,'Luoghi');
+  assert.deepEqual(luoghi.todo.map(i=>i.id),[1]);
+  assert.deepEqual(luoghi.done.map(i=>i.id),[4,3]);
+  assert.deepEqual(splitIdeas(l,'Atti').todo.map(i=>i.id),[1]);
+  assert.equal(splitIdeas(l,'Posizioni').todo.length,0);
+});
+
+test('lastEmoji: prende l\'ultima emoji, anche composta, e ignora il testo',()=>{
+  assert.equal(lastEmoji('ab🍑'),'🍑');
+  assert.equal(lastEmoji('🍑🔥'),'🔥');
+  assert.equal(lastEmoji('👩‍❤️‍👨'),'👩‍❤️‍👨');
+  assert.equal(lastEmoji('abc'),'');
+  assert.equal(lastEmoji(''),'');
 });

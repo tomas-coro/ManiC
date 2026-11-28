@@ -269,7 +269,40 @@ export function records(events,startIso,todayIso){
     if(streak>longest) longest=streak;
     prev=day(iso);
   });
+  let current=0;
+  if(dates.length){
+    const last=day(dates[dates.length-1]);
+    const today=day(todayIso);
+    if(today-last<=DAY){
+      current=1;
+      for(let i=dates.length-1;i>0&&day(dates[i])-day(dates[i-1])===DAY;i--) current++;
+    }
+  }
+  let gap=0;
+  for(let i=1;i<dates.length;i++) gap=Math.max(gap,(day(dates[i])-day(dates[i-1]))/DAY-1);
+  if(dates.length) gap=Math.max(gap,Math.max(0,(day(todayIso)-day(dates[dates.length-1]))/DAY-1));
+  const perMonth={};
+  events.forEach(e=>{const k=monthKey(e.event_date);perMonth[k]=(perMonth[k]||0)+1;});
+  let bestMonth={key:null,n:0};
+  Object.keys(perMonth).sort().forEach(k=>{if(perMonth[k]>bestMonth.n) bestMonth={key:k,n:perMonth[k]};});
   const wd=weekdayCounts(events,null);
   const max=Math.max(...wd);
-  return {bestDay:best,longestStreak:longest,favWeekday:max>0?wd.indexOf(max):null,favCount:max,activeDays:dates.length,totalDays:Math.round((day(todayIso)-day(startIso))/DAY)+1};
+  return {currentStreak:current,longestGap:gap,bestMonth,bestDay:best,longestStreak:longest,favWeekday:max>0?wd.indexOf(max):null,favCount:max,activeDays:dates.length,totalDays:Math.round((day(todayIso)-day(startIso))/DAY)+1};
+}
+
+export const IDEA_CATS=['Atti','Posizioni','Luoghi','Fantasie','Kink','Altro'];
+export const IDEA_EMOJI=['❤️','🔥','😈','🛏️','🚿','🍷','🕯️','🎭','🪢','💋','🌙'];
+
+export function splitIdeas(ideas,cat){
+  const vis=cat?ideas.filter(i=>i.cats.includes(cat)):ideas;
+  const byNew=(a,b)=>a.created_at<b.created_at?1:a.created_at>b.created_at?-1:0;
+  const todo=vis.filter(i=>!i.done_on).sort(byNew);
+  const done=vis.filter(i=>i.done_on).sort((a,b)=>a.done_on<b.done_on?1:a.done_on>b.done_on?-1:byNew(a,b));
+  return {todo,done};
+}
+
+export function lastEmoji(text){
+  const seg=typeof Intl!=='undefined'&&Intl.Segmenter?[...new Intl.Segmenter('it',{granularity:'grapheme'}).segment(String(text))].map(x=>x.segment):[...String(text)];
+  const found=seg.filter(x=>/\p{Extended_Pictographic}/u.test(x));
+  return found.length?found[found.length-1]:'';
 }

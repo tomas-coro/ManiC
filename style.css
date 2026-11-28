@@ -591,3 +591,46 @@ html.covered #cover{display:flex}
 .hpill .gear{margin:0;width:42px}
 .hpill .sep{width:1px;height:20px;background:var(--ln)}
 .mnav .today-btn{position:static;transform:none;order:1;align-self:center;width:auto;height:auto;min-height:36px;margin:0 6px 0 0;padding:0 14px;font-size:.85rem;border:1px solid var(--gold);border-radius:18px;color:var(--gold);background:none}
+
+.tabs{grid-template-columns:repeat(4,1fr)}
+.ids-sub{margin:-6px 0 12px;text-align:center;font-size:.76rem;color:var(--dm)}
+.ids-chips{display:flex;gap:6px;overflow-x:auto;margin:0 -16px 4px;padding:0 16px;scrollbar-width:none}
+.ids-chips::-webkit-scrollbar{display:none}
+.cchip{flex:none;min-height:44px;padding:0 14px;border:1px solid var(--ln);border-radius:22px;background:var(--sf);font-size:.78rem;color:var(--dm);cursor:pointer}
+.cchip[aria-pressed="true"]{border-color:var(--gold);color:var(--tx);background:var(--sf2)}
+.cchip:active{transform:scale(.96)}
+.ids-lab{font-size:.62rem;letter-spacing:.18em;text-transform:uppercase;color:var(--gold);margin:16px 0 6px}
+.ids-empty{margin:0;padding:16px 0;text-align:center;font-size:.82rem;color:var(--dm);text-wrap:pretty}
+.idc{display:grid;grid-template-columns:44px 1fr;align-items:start;background:var(--sf);border:1px solid var(--ln);border-radius:14px;padding:4px 12px 4px 2px;margin-bottom:8px}
+.idc:has(.sk){display:block;padding:14px}
+.idc .ck{width:44px;height:44px;border:0;background:none;display:grid;place-items:center;cursor:pointer;color:inherit}
+.idc .ck i{width:24px;height:24px;border-radius:50%;border:2px solid var(--dm);display:grid;place-items:center;font-style:normal;font-size:.8rem;color:transparent;transition:background .15s ease,border-color .15s ease}
+.idc.done .ck i{background:var(--gold);border-color:var(--gold);color:var(--bg)}
+.idc .ib{display:flex;gap:10px;align-items:flex-start;min-height:44px;padding:8px 0;border:0;background:none;text-align:left;color:inherit;cursor:pointer;font:inherit}
+.idc .em{flex:none;font-size:1.5rem;line-height:1.3}
+.idc .bd{flex:1;min-width:0;display:block}
+.idc .bd b{display:block;font-weight:600;font-size:.92rem;line-height:1.35;overflow-wrap:anywhere}
+.idc.done .bd b{color:var(--dm);text-decoration:line-through;text-decoration-color:var(--ln)}
+.idc .nt{display:block;margin-top:2px;font-size:.76rem;color:var(--dm);line-height:1.4;overflow-wrap:anywhere;text-wrap:pretty}
+.idc .meta{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px;align-items:center}
+.idc .tag{font-size:.64rem;padding:2px 8px;border-radius:10px;background:var(--sf2);border:1px solid var(--ln);color:var(--dm)}
+.idc .by{font-size:.64rem;color:var(--dm)}
+.idc .icl{grid-column:2;justify-self:start;min-height:44px;margin:0 0 6px;padding:0 14px;border:1px solid var(--ln);background:none;border-radius:12px;font-size:.74rem;color:var(--gold);cursor:pointer}
+.fab{position:absolute;right:16px;bottom:calc(var(--tabh,64px) + 14px);z-index:6;height:48px;padding:0 20px;border:0;border-radius:24px;background:var(--ac);color:#fff;font-weight:700;font-size:.86rem;box-shadow:0 6px 18px rgba(0,0,0,.45);cursor:pointer}
+.fab:active{transform:scale(.96)}
+.sheet .inp{width:100%;min-height:44px;background:none;border:1px solid var(--ln);border-radius:var(--r);color:var(--tx);padding:0 12px;font:inherit;font-size:16px;margin-bottom:8px}
+.sheet .inp::placeholder{color:var(--dm)}
+.egrid{display:grid;grid-template-columns:repeat(6,1fr);gap:2px}
+.egrid button{aspect-ratio:1;min-height:44px;border:1px solid transparent;border-radius:10px;background:none;font-size:1.35rem;cursor:pointer}
+.egrid button[aria-pressed="true"]{border-color:var(--gold);background:var(--sf2)}
+.egrid .more{color:var(--gold);font-size:1.5rem;border:1px dashed var(--ln)}
+.eo{position:absolute;opacity:0;width:1px;height:1px;border:0;padding:0;pointer-events:none}
+.cats{display:flex;flex-wrap:wrap;gap:6px}
+.hint-s{margin:6px 0 0;font-size:.7rem;color:var(--dm)}
+.sh-ft .cta.del{flex:0 0 auto;padding:0 16px;color:var(--ac)}
+.stz{display:flex;align-items:center;gap:12px;margin:2px 0 12px}
+.stz>b{font-family:var(--fd);font-weight:800;font-size:2.6rem;line-height:1;color:var(--gold)}
+.stz span{font-size:.86rem;line-height:1.3}
+.stz small{display:block;font-size:.68rem;color:var(--dm);margin-top:2px}
+@media (prefers-reduced-motion:reduce){.cchip:active,.fab:active{transform:none}}
+.ids-end{height:64px}

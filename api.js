@@ -116,3 +116,46 @@ export async function changePassword(email,current,next){
   const {error}=await sb.auth.updateUser({password:next});
   fail(error,'Password non cambiata');
 }
+
+const IDEA_COLS='id,couple_id,title,note,emoji,cats,done_on,created_by,created_at';
+
+export async function loadIdeas(){
+  const {data,error}=await sb.from('ideas').select(IDEA_COLS).order('created_at',{ascending:false});
+  fail(error,'Impossibile caricare le idee');
+  return data;
+}
+
+export async function addIdea(row){
+  const {data,error}=await sb.from('ideas').insert(row).select(IDEA_COLS);
+  fail(error,'Idea non salvata');
+  return data[0];
+}
+
+export async function updateIdea(id,patch){
+  const {data,error}=await sb.from('ideas').update(patch).eq('id',id).select(IDEA_COLS);
+  fail(error,'Modifica non riuscita');
+  if(!data.length) throw new Error('Modifica non riuscita: idea non trovata');
+  return data[0];
+}
+
+export async function removeIdea(id){
+  const {data,error}=await sb.from('ideas').delete().eq('id',id).select('id');
+  fail(error,'Rimozione non riuscita');
+  if(!data.length) throw new Error('Rimozione non riuscita: idea non trovata');
+}
+
+let live=null;
+
+export function subscribeLive(onEvents,onIdeas){
+  unsubscribeLive();
+  live=sb.channel('couple-live')
+    .on('postgres_changes',{event:'*',schema:'public',table:'events'},onEvents)
+    .on('postgres_changes',{event:'*',schema:'public',table:'ideas'},onIdeas)
+    .subscribe(status=>{
+      if(status==='CHANNEL_ERROR'||status==='TIMED_OUT') console.warn('aggiornamento in tempo reale non attivo:',status);
+    });
+}
+
+export function unsubscribeLive(){
+  if(live){sb.removeChannel(live);live=null;}
+}
