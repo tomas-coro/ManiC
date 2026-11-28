@@ -451,11 +451,11 @@ test('ideaFolders: una cartella per categoria, con da fare e fatte; un\'idea con
     {id:3,cats:['Luoghi'],done_on:null,created_at:'2026-11-03'}
   ];
   const f=ideaFolders(ideas);
-  assert.deepEqual(f.map(x=>x.cat),IDEA_CATS);
-  const atti=f.find(x=>x.cat==='Atti'), kink=f.find(x=>x.cat==='Kink'), altro=f.find(x=>x.cat==='Altro');
+  assert.deepEqual(f.map(x=>x.cat),IDEA_CATS.filter(c=>c!=='Altro'));
+  const atti=f.find(x=>x.cat==='Atti'), kink=f.find(x=>x.cat==='Kink');
   assert.equal(atti.todo.length,1);assert.equal(atti.done.length,1);assert.equal(atti.total,2);
   assert.equal(kink.total,1);
-  assert.equal(altro.total,0);
+  assert.equal(ideaFolders([...ideas,{id:4,cats:['Altro'],done_on:null,created_at:'2026-11-04'}]).at(-1).cat,'Altro');
 });
 
 test('pipFill: un pallino per idea fino a 8, poi in proporzione ma mai tutto pieno o tutto vuoto se misto',()=>{

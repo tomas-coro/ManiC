@@ -725,9 +725,9 @@ function folderCard(f){
   const {count,filled}=pipFill(f.todo.length,f.done.length);
   const pips='<span class="pips" aria-hidden="true">'+Array.from({length:count},(_,x)=>'<i class="'+(x<filled?'d':'')+'"></i>').join('')+'</span>';
   const txt=!t?'<small>Vuota</small>':all?'<small class="ok">Tutte fatte</small>':'<small>'+(f.done.length?f.done.length+' su '+t:'Da iniziare')+'</small>';
-  const num=all?'<span class="fcw ok">'+CHECK_SVG+'</span>':'<span class="fcw"><b>'+f.todo.length+'</b><small>da fare</small></span>';
+  const num=all?'<span class="fcw ok">'+CHECK_SVG+'</span>':'<span class="fcw'+(t?'':' mt')+'"><b>'+f.todo.length+'</b><small>da fare</small></span>';
   const shown=(f.todo.length?f.todo:f.done).slice(0,2);
-  const prev=shown.map(i=>'<i class="'+(all?'dn':'')+'">'+esc(i.title)+'</i>').join('')||'<i class="mt">Vuota</i>';
+  const prev=shown.map(i=>'<i class="'+(all?'dn':'')+'">'+esc(i.title)+'</i>').join('')||'';
   const label=f.cat+': '+(!t?'vuota':all?'tutte fatte':f.todo.length+' da fare, '+f.done.length+(f.done.length===1?' fatta':' fatte'));
   return '<button class="fo'+(all?' alld':'')+'" data-act="if" data-v="'+f.cat+'" style="--cc:'+(all?'var(--gold)':FOLDER_CLR[f.cat])+'" aria-label="'+label+'"><span class="ft"></span><span class="fh"><span class="gi" aria-hidden="true">'+FOLDER_EMO[f.cat]+'</span>'+num+'</span><b>'+f.cat+'</b><span class="fp">'+prev+'</span><span class="pf">'+(t?pips:'')+txt+'</span></button>';
 }

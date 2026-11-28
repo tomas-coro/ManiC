@@ -305,7 +305,7 @@ export function ideaFolders(ideas){
   return IDEA_CATS.map(cat=>{
     const {todo,done}=splitIdeas(ideas,cat);
     return {cat,todo,done,total:todo.length+done.length};
-  });
+  }).filter(f=>f.cat!=='Altro'||f.total>0);
 }
 
 export function pipFill(todoN,doneN,max=8){

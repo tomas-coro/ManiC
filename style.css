@@ -732,6 +732,7 @@ svg.go{width:16px;height:16px;fill:none;stroke:var(--gold);stroke-width:2;stroke
 .fcw{text-align:right;line-height:1}
 .fcw b{display:block;font-family:var(--fd);font-weight:800;font-size:1.35rem;color:var(--cc)}
 .fcw small{display:block;margin-top:2px;font-size:.6rem;color:var(--dm)}
+.fcw.mt b{color:var(--dm)}
 .fcw.ok{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--cc);color:var(--bg)}
 .fp{display:flex;flex-direction:column;gap:3px;flex:1;min-width:0}
 .fp i{font-style:normal;font-size:.72rem;color:var(--dm);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
