@@ -301,6 +301,23 @@ export function splitIdeas(ideas,cat){
   return {todo,done};
 }
 
+export function ideaFolders(ideas){
+  return IDEA_CATS.map(cat=>{
+    const {todo,done}=splitIdeas(ideas,cat);
+    return {cat,todo,done,total:todo.length+done.length};
+  });
+}
+
+export function pipFill(todoN,doneN,max=8){
+  const total=todoN+doneN;
+  const count=Math.min(total,max);
+  if(total<=max) return {count,filled:doneN};
+  let filled=Math.round(doneN/total*count);
+  if(doneN&&!filled) filled=1;
+  if(todoN&&filled>=count) filled=count-1;
+  return {count,filled};
+}
+
 export function lastEmoji(text){
   const seg=typeof Intl!=='undefined'&&Intl.Segmenter?[...new Intl.Segmenter('it',{granularity:'grapheme'}).segment(String(text))].map(x=>x.segment):[...String(text)];
   const found=seg.filter(x=>/\p{Extended_Pictographic}/u.test(x));

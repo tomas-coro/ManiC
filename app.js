@@ -1,4 +1,4 @@
-import {periodRecap,recapPeriods,dueRecaps,ideasRecap,TYPES,MESI,GIORNI,DOW,isoDate,monthGrid,monthRange,typesOnDay,countsOnDay,monthStats,daysSince,agoLabel,flowOf,MOMENTS,fasciaOf,whoOf,TOGETHER_SINCE,balance,monthKey,monthsStats,prevMonthKey,prevOf,daysTogether,togetherLabel,heatMap,weekdayCounts,records,momentCounts,searchNotes,IDEA_CATS,IDEA_EMOJI,splitIdeas,lastEmoji} from './logic.js';
+import {periodRecap,recapPeriods,dueRecaps,ideasRecap,TYPES,MESI,GIORNI,DOW,isoDate,monthGrid,monthRange,typesOnDay,countsOnDay,monthStats,daysSince,agoLabel,flowOf,MOMENTS,fasciaOf,whoOf,TOGETHER_SINCE,balance,monthKey,monthsStats,prevMonthKey,prevOf,daysTogether,togetherLabel,heatMap,weekdayCounts,records,momentCounts,searchNotes,IDEA_CATS,IDEA_EMOJI,splitIdeas,lastEmoji,ideaFolders,pipFill} from './logic.js';
 import {SPRITE} from './icons.js';
 import {recapCards,recapEntry,recapRows,storyOpen,recapStoryInner} from './recap.js';
 import * as api from './api.js';
@@ -716,22 +716,45 @@ function ideasSkeleton(){
   return [0,1,2].map(()=>'<div class="idc" aria-hidden="true"><i class="sk" style="height:16px;width:'+(50+Math.floor(Math.random()*30))+'%"></i><i class="sk" style="height:10px;width:35%;margin-top:8px"></i></div>').join('');
 }
 
+const FOLDER_EMO={'Atti':'💋','Posizioni':'🤸','Luoghi':'📍','Fantasie':'💭','Kink':'⛓️','Altro':'➕'};
+const FOLDER_CLR={'Atti':'var(--c-sesso)','Posizioni':'var(--c-pompino)','Luoghi':'var(--c-ditalini)','Fantasie':'var(--c-anale)','Kink':'var(--c-leccata)','Altro':'var(--dm)'};
+const CHECK_SVG='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg>';
+
+function folderCard(f){
+  const t=f.total, all=t>0&&!f.todo.length;
+  const {count,filled}=pipFill(f.todo.length,f.done.length);
+  const pips='<span class="pips" aria-hidden="true">'+Array.from({length:count},(_,x)=>'<i class="'+(x<filled?'d':'')+'"></i>').join('')+'</span>';
+  const txt=!t?'<small>Vuota</small>':all?'<small class="ok">Tutte fatte</small>':'<small>'+(f.done.length?f.done.length+' su '+t:'Da iniziare')+'</small>';
+  const num=all?'<span class="fcw ok">'+CHECK_SVG+'</span>':'<span class="fcw"><b>'+f.todo.length+'</b><small>da fare</small></span>';
+  const shown=(f.todo.length?f.todo:f.done).slice(0,2);
+  const prev=shown.map(i=>'<i class="'+(all?'dn':'')+'">'+esc(i.title)+'</i>').join('')||'<i class="mt">Vuota</i>';
+  const label=f.cat+': '+(!t?'vuota':all?'tutte fatte':f.todo.length+' da fare, '+f.done.length+(f.done.length===1?' fatta':' fatte'));
+  return '<button class="fo'+(all?' alld':'')+'" data-act="if" data-v="'+f.cat+'" style="--cc:'+(all?'var(--gold)':FOLDER_CLR[f.cat])+'" aria-label="'+label+'"><span class="ft"></span><span class="fh"><span class="gi" aria-hidden="true">'+FOLDER_EMO[f.cat]+'</span>'+num+'</span><b>'+f.cat+'</b><span class="fp">'+prev+'</span><span class="pf">'+(t?pips:'')+txt+'</span></button>';
+}
+
 function ideasBody(){
   if(!st.ideas){
     if(st.ideasErr) return '<div class="banner" role="alert">'+esc(st.ideasErr)+'<button class="link" data-act="retry-ideas">Riprova</button></div>';
     return ideasSkeleton();
   }
+  if(!st.ideaF){
+    let h=st.ideas.length?'':'<p class="ids-empty">Ancora nessuna idea: scrivi la prima.</p>';
+    h+='<div class="fgr">'+ideaFolders(st.ideas).map(folderCard).join('')+'</div>';
+    return h+'<div class="ids-end" aria-hidden="true"></div>';
+  }
   const {todo,done}=splitIdeas(st.ideas,st.ideaF);
-  const left=st.ideas.filter(i=>!i.done_on).length;
-  let h='<p class="ids-sub">'+left+' da fare · '+(st.ideas.length-left)+' fatte</p>';
-  h+='<div class="ids-chips" role="group" aria-label="Filtra per categoria"><button class="cchip" data-act="if" data-v="" aria-pressed="'+(st.ideaF===null)+'">Tutte</button>'+IDEA_CATS.map(c=>'<button class="cchip" data-act="if" data-v="'+c+'" aria-pressed="'+(st.ideaF===c)+'">'+c+'</button>').join('')+'</div>';
-  h+='<div class="ids-lab">Da fare</div>'+(todo.length?todo.map(ideaCard).join(''):'<p class="ids-empty">'+(st.ideas.length?'Niente da fare in questa categoria.':'Ancora nessuna idea: scrivi la prima.')+'</p>');
-  if(done.length) h+='<div class="ids-lab">Fatte</div>'+done.map(ideaCard).join('');
+  let h='<div class="ids-lab">Da fare <em>'+todo.length+'</em></div>'+(todo.length?todo.map(ideaCard).join(''):'<p class="ids-empty">Niente da fare qui: scrivi la prima idea.</p>');
+  if(done.length) h+='<div class="ids-lab">Fatte <em>'+done.length+'</em></div>'+done.map(ideaCard).join('');
   return h+'<div class="ids-end" aria-hidden="true"></div>';
 }
 
+function ideasHead(){
+  if(!st.ideaF) return BACK('Idee');
+  return '<div class="hd hd-back"><button class="gear" data-act="idea-back" aria-label="Torna alle cartelle">&lsaquo;</button><h1 class="pg-t">'+st.ideaF+'</h1><span></span></div>';
+}
+
 function ideasParts(){
-  return [['hd',BACK('Idee')],['banner',banner()],['offline',offlineBar()],['body',body(ideasBody())]];
+  return [['hd',ideasHead()],['banner',banner()],['offline',offlineBar()],['body',body(ideasBody())]];
 }
 
 function ideaPanel(){
@@ -756,7 +779,7 @@ function fab(){
 }
 
 function openIdea(i){
-  st.idea=i?{id:i.id,title:i.title,note:i.note,emoji:i.emoji,cats:[...i.cats],doneOn:i.done_on||'',confirmDel:false}:{id:null,title:'',note:'',emoji:'',cats:[],doneOn:'',confirmDel:false};
+  st.idea=i?{id:i.id,title:i.title,note:i.note,emoji:i.emoji,cats:[...i.cats],doneOn:i.done_on||'',confirmDel:false}:{id:null,title:'',note:'',emoji:'',cats:st.ideaF?[st.ideaF]:[],doneOn:'',confirmDel:false};
   st.sheet='idea';st.error='';
 }
 
@@ -1555,6 +1578,7 @@ async function handle(act,t){
   }
   else if(act==='retry-ideas'){await loadIdeas(false);}
   else if(act==='if'){st.ideaF=t.dataset.v||null;}
+  else if(act==='idea-back'){st.ideaF=null;}
   else if(act==='idea-new'){
     if(st.offline){showError(new Error(OFFLINE_MSG));return;}
     openIdea(null);

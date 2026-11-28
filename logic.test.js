@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {TYPES,pad,isoDate,flowOf,balance,monthKey,monthsStats,prevMonthKey,deltas,prevOf,daysTogether,togetherLabel,monthGrid,monthRange,typesOnDay,countsOnDay,monthStats,daysSince,agoLabel,whoLabel,whoFromChoice,MOMENTS,fasciaOf,whoOf,heatMap,weekdayCounts,records,momentCounts,searchNotes,IDEA_CATS,IDEA_EMOJI,splitIdeas,lastEmoji} from './logic.js';
+import {TYPES,pad,isoDate,flowOf,balance,monthKey,monthsStats,prevMonthKey,deltas,prevOf,daysTogether,togetherLabel,monthGrid,monthRange,typesOnDay,countsOnDay,monthStats,daysSince,agoLabel,whoLabel,whoFromChoice,MOMENTS,fasciaOf,whoOf,heatMap,weekdayCounts,records,momentCounts,searchNotes,IDEA_CATS,IDEA_EMOJI,splitIdeas,lastEmoji,ideaFolders,pipFill} from './logic.js';
 
 test('pad aggiunge lo zero',()=>{
   assert.equal(pad(3),'03');
@@ -442,4 +442,27 @@ test('ideasRecap: totale, fatte nel periodo, restano e gia fatte prima',()=>{
   assert.equal(r.done.length,1);
   assert.equal(r.before,1);
   assert.equal(r.left,2);
+});
+
+test('ideaFolders: una cartella per categoria, con da fare e fatte; un\'idea con piu categorie sta in piu cartelle',()=>{
+  const ideas=[
+    {id:1,cats:['Atti','Kink'],done_on:null,created_at:'2026-11-01'},
+    {id:2,cats:['Atti'],done_on:'2026-11-05',created_at:'2026-11-02'},
+    {id:3,cats:['Luoghi'],done_on:null,created_at:'2026-11-03'}
+  ];
+  const f=ideaFolders(ideas);
+  assert.deepEqual(f.map(x=>x.cat),IDEA_CATS);
+  const atti=f.find(x=>x.cat==='Atti'), kink=f.find(x=>x.cat==='Kink'), altro=f.find(x=>x.cat==='Altro');
+  assert.equal(atti.todo.length,1);assert.equal(atti.done.length,1);assert.equal(atti.total,2);
+  assert.equal(kink.total,1);
+  assert.equal(altro.total,0);
+});
+
+test('pipFill: un pallino per idea fino a 8, poi in proporzione ma mai tutto pieno o tutto vuoto se misto',()=>{
+  assert.deepEqual(pipFill(2,1),{count:3,filled:1});
+  assert.deepEqual(pipFill(0,0),{count:0,filled:0});
+  assert.deepEqual(pipFill(0,3),{count:3,filled:3});
+  assert.deepEqual(pipFill(19,1),{count:8,filled:1});
+  assert.deepEqual(pipFill(1,19),{count:8,filled:7});
+  assert.deepEqual(pipFill(10,10),{count:8,filled:4});
 });
