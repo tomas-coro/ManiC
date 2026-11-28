@@ -600,8 +600,6 @@ html.covered #cover{display:flex}
 .idc .tag{font-size:.64rem;padding:2px 8px;border-radius:10px;background:var(--sf2);border:1px solid var(--ln);color:var(--dm)}
 .idc .by{font-size:.64rem;color:var(--dm)}
 .idc .icl{grid-column:2;justify-self:start;min-height:44px;margin:0 0 6px;padding:0 14px;border:1px solid var(--ln);background:none;border-radius:12px;font-size:.74rem;color:var(--gold);cursor:pointer}
-.fab{position:absolute;right:16px;bottom:calc(var(--tabh,64px) + 14px);z-index:6;height:48px;padding:0 20px;border:0;border-radius:24px;background:var(--ac);color:#fff;font-weight:700;font-size:.86rem;box-shadow:0 6px 18px rgba(0,0,0,.45);cursor:pointer}
-.fab:active{transform:scale(.96)}
 .sheet .inp{width:100%;min-height:44px;background:none;border:1px solid var(--ln);border-radius:var(--r);color:var(--tx);padding:0 12px;font:inherit;font-size:16px;margin-bottom:8px}
 .sheet .inp::placeholder{color:var(--dm)}
 .egrid{display:grid;grid-template-columns:repeat(6,1fr);gap:2px}
@@ -616,7 +614,7 @@ html.covered #cover{display:flex}
 .stz>b{font-family:var(--fd);font-weight:800;font-size:2.6rem;line-height:1;color:var(--gold)}
 .stz span{font-size:.86rem;line-height:1.3}
 .stz small{display:block;font-size:.68rem;color:var(--dm);margin-top:2px}
-@media (prefers-reduced-motion:reduce){.cchip:active,.fab:active{transform:none}}
+@media (prefers-reduced-motion:reduce){.cchip:active{transform:none}}
 .ids-end{height:64px}
 
 .phone{--sat:0px}
@@ -734,15 +732,46 @@ svg.go{width:16px;height:16px;fill:none;stroke:var(--gold);stroke-width:2;stroke
 .fcw small{display:block;margin-top:2px;font-size:.6rem;color:var(--dm)}
 .fcw.mt b{color:var(--dm)}
 .fcw.ok{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--cc);color:var(--bg)}
-.fp{display:flex;flex-direction:column;gap:3px;flex:1;min-width:0}
-.fp i{font-style:normal;font-size:.72rem;color:var(--dm);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.fp i::before{content:"• ";color:var(--cc)}
-.fp i.mt{font-style:italic}
-.fp i.dn{text-decoration:line-through;text-decoration-color:var(--ln)}
-.fp i.dn::before{content:"✓\00a0";text-decoration:none;display:inline-block}
 .pf{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:2px}
 .pips{display:flex;gap:4px}
 .pips i{width:9px;height:9px;border-radius:50%;border:1.5px solid color-mix(in srgb,var(--cc) 65%,var(--dm))}
 .pips i.d{background:var(--cc);border-color:var(--cc)}
 .pf small{font-size:.66rem;color:var(--dm);white-space:nowrap}
 .pf small.ok{color:var(--cc);font-weight:700}
+.tabs.tacca{display:grid;grid-template-columns:repeat(5,1fr);align-items:stretch;background:none;border-top:0;-webkit-backdrop-filter:none;backdrop-filter:none;height:calc(60px + var(--sb))}
+.tabs.tacca::before{content:"";position:absolute;inset:0;background:var(--sf);border-top:1px solid var(--ln);-webkit-mask:radial-gradient(circle 39px at 50% 0,transparent 38px,#000 39px);mask:radial-gradient(circle 39px at 50% 0,transparent 38px,#000 39px)}
+.tabs.tacca::after{content:"";position:absolute;left:50%;top:0;width:78px;height:78px;transform:translate(-50%,-50%);border:1px solid var(--ln);border-radius:50%;clip-path:inset(50% 0 0 0);pointer-events:none}
+.tabs.tacca .tab{position:relative;z-index:1;min-height:60px;padding-top:2px;font-size:.6rem}
+.tabs.tacca .tab[aria-current="true"]::before{content:"";position:absolute;top:0;left:50%;width:26px;height:3px;margin-left:-13px;border-radius:0 0 3px 3px;background:var(--gold)}
+.tabs.tacca .plus{position:relative;z-index:2;width:56px;height:56px;margin:-28px 0 0;align-self:start;justify-self:center;box-shadow:0 6px 16px rgba(192,54,75,.4)}
+.tabs.tacca .plus svg{width:26px;height:26px}
+.tabs.tacca .tab svg{width:21px;height:21px}
+.amb{position:absolute;inset:0;z-index:4;background:rgba(0,0,0,.55);animation:fadein .2s ease}
+.am{position:absolute;left:50%;bottom:calc(60px + var(--sb) + 52px);transform:translateX(-50%);z-index:5;display:flex;flex-direction:column;gap:10px;width:min(78%,290px);animation:amup .24s ease}
+.am button{display:flex;align-items:center;gap:14px;min-height:64px;padding:0 18px;border:1px solid var(--ln);border-radius:18px;background:var(--sf2);color:var(--tx);text-align:left;cursor:pointer;box-shadow:0 8px 22px rgba(0,0,0,.5)}
+.am button:active{transform:scale(.97)}
+.am .ai{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--ac);color:#fff}
+.am .ai svg{width:20px;height:20px}
+.am b{display:block;font-size:.92rem;font-weight:600}
+.am small{display:block;margin-top:2px;font-size:.7rem;color:var(--dm)}
+.tabs.tacca .plus.x svg{transform:rotate(45deg)}
+.tabs.tacca .plus svg{transition:transform .22s ease}
+@keyframes amup{from{opacity:0;transform:translate(-50%,14px)}to{opacity:1;transform:translate(-50%,0)}}
+@keyframes fadein{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.amb,.am{animation:none}.tabs.tacca .plus svg{transition:none}}
+.qaw{margin:0 0 12px}
+.qa{display:flex;align-items:center;gap:8px;min-height:54px;padding:0 7px 0 16px;border:1px solid var(--ln);border-radius:18px;background:var(--sf);transition:border-color .15s ease}
+.qa:focus-within{border-color:var(--gold)}
+.qa input{flex:1;min-width:0;min-height:44px;background:none;border:0;outline:0;color:var(--tx);font:inherit;font-size:16px}
+.phone .qa input:focus-visible{outline:0}
+.qa input::placeholder{color:var(--dm)}
+.qa button{flex:none;width:44px;height:44px;border:0;border-radius:50%;background:var(--ac);color:#fff;display:grid;place-items:center;cursor:pointer;transition:opacity .15s ease}
+.qa button:disabled{opacity:.3;cursor:default}
+.fv{display:flex;flex-direction:column;gap:3px;flex:1;min-width:0}
+.fv i{font-style:normal;font-size:.72rem;color:var(--dm);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fv i::before{content:"• ";color:var(--cc)}
+.fv i.dn{text-decoration:line-through;text-decoration-color:var(--ln)}
+.fv i.dn::before{content:"✓\00a0";text-decoration:none;display:inline-block}
+.phone.locked .tabs.tacca{background:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+.tabs.tacca .plus.x{background:var(--ac);border:0;transform:none;animation:none;box-shadow:0 6px 16px rgba(192,54,75,.4)}
+.tabs.tacca .plus.x:active{transform:scale(.92)}

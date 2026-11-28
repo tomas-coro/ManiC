@@ -60,6 +60,8 @@ const st={
   ideas:null,
   ideasErr:'',
   ideaF:null,
+  menu:false,
+  focusQa:false,
   idea:null,
   addDate:null,
   editId:null,
@@ -729,7 +731,7 @@ function folderCard(f){
   const shown=(f.todo.length?f.todo:f.done).slice(0,2);
   const prev=shown.map(i=>'<i class="'+(all?'dn':'')+'">'+esc(i.title)+'</i>').join('')||'';
   const label=f.cat+': '+(!t?'vuota':all?'tutte fatte':f.todo.length+' da fare, '+f.done.length+(f.done.length===1?' fatta':' fatte'));
-  return '<button class="fo'+(all?' alld':'')+'" data-act="if" data-v="'+f.cat+'" style="--cc:'+(all?'var(--gold)':FOLDER_CLR[f.cat])+'" aria-label="'+label+'"><span class="ft"></span><span class="fh"><span class="gi" aria-hidden="true">'+FOLDER_EMO[f.cat]+'</span>'+num+'</span><b>'+f.cat+'</b><span class="fp">'+prev+'</span><span class="pf">'+(t?pips:'')+txt+'</span></button>';
+  return '<button class="fo'+(all?' alld':'')+'" data-act="if" data-v="'+f.cat+'" style="--cc:'+(all?'var(--gold)':FOLDER_CLR[f.cat])+'" aria-label="'+label+'"><span class="ft"></span><span class="fh"><span class="gi" aria-hidden="true">'+FOLDER_EMO[f.cat]+'</span>'+num+'</span><b>'+f.cat+'</b><span class="fv">'+prev+'</span><span class="pf">'+(t?pips:'')+txt+'</span></button>';
 }
 
 function ideasBody(){
@@ -753,8 +755,14 @@ function ideasHead(){
   return '<div class="hd hd-back"><button class="gear" data-act="idea-back" aria-label="Torna alle cartelle">&lsaquo;</button><h1 class="pg-t">'+st.ideaF+'</h1><span></span></div>';
 }
 
+function quickIdea(){
+  if(!st.ideas) return '';
+  const ph=st.ideaF?'Nuova idea in '+st.ideaF:'Scrivi un\'idea e premi invio';
+  return '<div class="qaw"><div class="qa"><input id="qi" type="text" maxlength="60" data-act="qi" placeholder="'+esc(ph)+'" autocomplete="off" enterkeyhint="done" aria-label="Nuova idea"><button data-act="qi-add" aria-label="Aggiungi idea" disabled><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div></div>';
+}
+
 function ideasParts(){
-  return [['hd',ideasHead()],['banner',banner()],['offline',offlineBar()],['body',body(ideasBody())]];
+  return [['hd',ideasHead()],['banner',banner()],['offline',offlineBar()],['qa',quickIdea()],['body',body(ideasBody())]];
 }
 
 function ideaPanel(){
@@ -772,10 +780,6 @@ function ideaPanel(){
   if(cur&&cur.done_on) h+='<div class="sh-lab">Fatta il</div><input class="inp" type="date" max="'+todayIso+'" value="'+esc(d.doneOn||cur.done_on)+'" data-act="it-d" aria-label="Data in cui è stata fatta">';
   h+='</div><div class="sh-ft">'+(editing?'<button class="cta ghost del" data-act="idea-del">'+(d.confirmDel?'Tocca ancora':'Elimina')+'</button>':'')+'<button class="cta" data-act="idea-save"'+(ok?'':' disabled')+'>'+(st.busy?'Salvataggio':editing?'Salva modifica':'Aggiungi')+'</button></div>';
   return h;
-}
-
-function fab(){
-  return '<button class="fab" data-act="idea-new">+ Nuova idea</button>';
 }
 
 function openIdea(i){
@@ -837,9 +841,19 @@ async function refreshQuiet(){
 function tabs(){
   const cur=st.page==='settings'?'settings':st.page==='stats'?'stats':st.page==='ideas'?'ideas':st.page==='search'?'':'cal';
   const b=(id,act,svg,label,dot)=>'<button class="tab" data-act="'+act+'" aria-current="'+(cur===id)+'">'+svg+(dot?'<i class="dot"></i>':'')+'<span>'+label+'</span></button>';
-  const adding=st.sheet==='add';
-  const plus='<button class="plus'+(adding?' x':'')+'" data-act="quick" aria-label="'+(adding?'Torna al giorno':'Segna l\'oggi')+'"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>';
-  return '<nav class="tabs" aria-label="Sezioni">'+b('cal','tab-cal',CAL,'Calendario',false)+b('ideas','ideas',BULB,'Idee',false)+plus+b('stats','stats',BARS,'Statistiche',recapPending())+'</nav>';
+  const open=st.menu||st.sheet==='add'||st.sheet==='idea';
+  const plus='<button class="plus'+(open?' x':'')+'" data-act="plus" aria-expanded="'+st.menu+'" aria-label="'+(st.menu?'Chiudi il menu':open?'Chiudi':'Aggiungi')+'"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>';
+  return '<nav class="tabs tacca" aria-label="Sezioni">'+b('cal','tab-cal',CAL,'Calendario',false)+b('ideas','ideas',BULB,'Idee',false)+plus+b('stats','stats',BARS,'Statistiche',recapPending())+b('settings','settings',GEAR,'Impostazioni',false)+'</nav>';
+}
+
+const MENU_ATTO='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M8 3v4M16 3v4M4 10h16M12 13v4M10 15h4"/></svg>';
+const MENU_IDEA='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/></svg>';
+
+const menuBack=()=>st.menu?'<div class="amb" data-act="plus-close"></div>':'';
+
+function menuHtml(){
+  if(!st.menu) return '';
+  return '<div class="am" role="menu"><button role="menuitem" data-act="quick"><span class="ai">'+MENU_ATTO+'</span><span><b>Segna un atto</b><small>oggi o un altro giorno</small></span></button><button role="menuitem" data-act="plus-idea"><span class="ai">'+MENU_IDEA+'</span><span><b>Nuova idea</b><small>scrivila nella lista</small></span></button></div>';
 }
 
 const BACK=t=>'<div class="hd hd-back"><button class="gear" data-act="tab-cal" aria-label="Torna al calendario">&lsaquo;</button><h1 class="pg-t">'+t+'</h1><span></span></div>';
@@ -919,7 +933,7 @@ function calParts(){
   const {offset,days}=monthGrid(st.y,st.m);
   const ago=agoLabel(daysSince(st.lastDate,todayIso));
   const away=st.y!==now.getFullYear()||st.m!==now.getMonth();
-  const P=[['hd','<div class="hd">'+wm()+'<span class="hd-r"><span class="dchip" aria-label="'+daysTogether(since(),todayIso)+' giorni insieme">'+HEART+'<b>'+daysTogether(since(),todayIso)+'</b><small>giorni</small></span>'+'<span class="hpill"><button class="gear" data-act="search" aria-label="Cerca nelle note">'+LENS+'</button><i class="sep"></i><button class="gear" data-act="settings" aria-label="Impostazioni">'+GEAR+'</button></span></span></div>'],['banner',banner()],['offline',offlineBar()],['retry',retryBar()]];
+  const P=[['hd','<div class="hd">'+wm()+'<span class="hd-r"><span class="dchip" aria-label="'+daysTogether(since(),todayIso)+' giorni insieme">'+HEART+'<b>'+daysTogether(since(),todayIso)+'</b><small>giorni</small></span>'+'<span class="hpill"><button class="gear" data-act="search" aria-label="Cerca nelle note">'+LENS+'</button></span></span></div>'],['banner',banner()],['offline',offlineBar()],['retry',retryBar()]];
   P.push(['mnav','<div class="mnav"><button data-act="prev" aria-label="Mese precedente">‹</button><h1>'+MESI[st.m]+' <i>'+st.y+'</i></h1>'+(away?'<button class="today-btn" data-act="today">Oggi</button>':'')+'<button data-act="next" aria-label="Mese successivo">›</button></div>']);
   const [ty,tm,td]=todayIso.split('-').map(Number);
   const wdName=DOW_FULL[(new Date(ty,tm-1,td).getDay()+6)%7].toLowerCase();
@@ -1033,7 +1047,7 @@ function syncStory(phone,main){
   const cards=storyCards();
   if(st.story&&!cards.length) st.story=null;
   let node=phone.querySelector(':scope > .story');
-  [main,phone.querySelector(':scope > .tabs'),phone.querySelector(':scope > .fab')].forEach(n=>{if(n) n.inert=!!st.story;});
+  [main,phone.querySelector(':scope > .tabs'),phone.querySelector(':scope > .am')].forEach(n=>{if(n) n.inert=!!st.story;});
   if(!st.story){
     if(node){
       node.remove();
@@ -1083,13 +1097,18 @@ function renderApp(){
     shownMonth=mKey;
   }
   root.querySelectorAll('.gm-s').forEach(e=>{if(!e._s){e._s=1;e.scrollLeft=e.scrollWidth;}});
-  sync(phone,[['tabs',tabs()],['fab',page==='ideas'&&!st.sheet&&st.ideas?fab():'']],main);
+  sync(phone,[['amb',menuBack()],['tabs',tabs()],['menu',menuHtml()]],main);
   const tb=phone.querySelector(':scope > .tabs');
   if(tb) phone.style.setProperty('--tabh',tb.offsetHeight+'px');
   root.querySelectorAll('.cell.sel').forEach(c=>c.classList.remove('sel'));
   const open=(page==='cal'&&(st.sheet==='day'||st.sheet==='add')&&st.sel)||(page==='ideas'&&st.sheet==='idea'&&!!st.idea);
   if(page!=='stats') st.story=null;
   syncStory(phone,main);
+  if(st.focusQa){
+    const qi=root.querySelector('#qi');
+    if(qi){st.focusQa=false;qi.focus();}
+    else if(page!=='ideas') st.focusQa=false;
+  }
   let sheet=phone.querySelector(':scope > .sheet:not(.closing)');
   if(open){
     if(!sheet){
@@ -1415,6 +1434,7 @@ async function exportBackup(){
 }
 
 async function handle(act,t){
+  if(st.menu&&!['plus','quick','plus-idea'].includes(act)) st.menu=false;
   if(act==='pin-digit'){
     if(st.pinBusy||lockLeft(localStorage,Date.now())>0) return;
     const max=pinLen()||6;
@@ -1456,7 +1476,32 @@ async function handle(act,t){
     st.y=now.getFullYear();st.m=now.getMonth();st.error='';
     loadAll();
   }
+  else if(act==='plus'){
+    if(st.sheet==='add'){st.sheet='day';st.open=null;st.error='';}
+    else if(st.sheet==='idea'){st.sheet=null;st.idea=null;st.error='';}
+    else st.menu=!st.menu;
+  }
+  else if(act==='plus-idea'){
+    if(!st.me) return;
+    st.menu=false;st.page='ideas';st.sheet=null;st.error='';st.focusQa=true;
+    if(!st.ideas) await loadIdeas(false);
+  }
+  else if(act==='qi-add'){
+    if(st.offline){showError(new Error(OFFLINE_MSG));return;}
+    const inp=root.querySelector('#qi');
+    const title=inp?inp.value.trim():'';
+    if(!title||st.busy) return;
+    st.busy=true;
+    try{
+      st.ideas.unshift(await api.addIdea({couple_id:st.me.couple_id,title,note:'',emoji:'',cats:[st.ideaF||'Altro']}));
+    }finally{
+      st.busy=false;
+    }
+    if(inp){inp.value='';const b=root.querySelector('[data-act="qi-add"]');if(b) b.disabled=true;}
+    toast('Idea aggiunta');
+  }
   else if(act==='quick'){
+    st.menu=false;
     if(st.sheet==='add'){st.sheet='day';st.open=null;st.error='';}
     else{
       if(st.offline){showError(new Error(OFFLINE_MSG));return;}
@@ -1535,7 +1580,7 @@ async function handle(act,t){
     st.addTouched=true;
     st.addMom=st.addMom===t.dataset.v?null:t.dataset.v;
   }
-  else if(st.offline&&(act==='idea-save'||act==='idea-done'||act==='idea-del'||act==='save'||act==='del'||act==='save-name'||act==='save-since'||act==='save-pw'||act==='emom'||act==='undo')){
+  else if(st.offline&&(act==='idea-save'||act==='qi-add'||act==='idea-done'||act==='idea-del'||act==='save'||act==='del'||act==='save-name'||act==='save-since'||act==='save-pw'||act==='emom'||act==='undo')){
     showError(new Error(OFFLINE_MSG));
     return;
   }
@@ -1579,10 +1624,6 @@ async function handle(act,t){
   else if(act==='retry-ideas'){await loadIdeas(false);}
   else if(act==='if'){st.ideaF=t.dataset.v||null;}
   else if(act==='idea-back'){st.ideaF=null;}
-  else if(act==='idea-new'){
-    if(st.offline){showError(new Error(OFFLINE_MSG));return;}
-    openIdea(null);
-  }
   else if(act==='idea-edit'){
     const i=st.ideas&&st.ideas.find(x=>x.id===t.dataset.id);
     if(!i) return;
@@ -1739,12 +1780,12 @@ async function handle(act,t){
 }
 
 root.addEventListener('click',async e=>{
-  if(st.screen==='app'&&st.sheet&&!e.target.closest('.sheet')&&!e.target.closest('[data-act="close"]')&&!e.target.closest('.upd')&&!e.target.closest('.tabs')&&!e.target.closest('.toast')){
+  if(st.screen==='app'&&st.sheet&&!e.target.closest('.sheet')&&!e.target.closest('[data-act="close"]')&&!e.target.closest('.upd')&&!e.target.closest('.tabs')&&!e.target.closest('.am')&&!e.target.closest('.amb')&&!e.target.closest('.toast')){
     e.preventDefault();e.stopPropagation();
     st.sheet=st.sheet==='add'?'day':null;st.open=null;render();return;
   }
   const t=e.target.closest('[data-act]');
-  if(!t||['note','datepick','q','it-t','it-n','it-d','it-emo'].includes(t.dataset.act)) return;
+  if(!t||['note','datepick','q','qi','it-t','it-n','it-d','it-emo'].includes(t.dataset.act)) return;
   try{await handle(t.dataset.act,t);}catch(err){showError(err);}
 },true);
 
@@ -1801,6 +1842,10 @@ root.addEventListener('input',e=>{
   if(!e.target.dataset) return;
   if(e.target.dataset.act==='note') st.note=e.target.value;
   else if(e.target.dataset.act==='q'){st.q=e.target.value;render();}
+  else if(e.target.dataset.act==='qi'){
+    const b=root.querySelector('[data-act="qi-add"]');
+    if(b) b.disabled=!e.target.value.trim()||st.busy||st.offline;
+  }
   else if(!st.idea) return;
   else if(e.target.dataset.act==='it-t'||e.target.dataset.act==='it-n'||e.target.dataset.act==='it-d'){
     const k=e.target.dataset.act;
@@ -1863,7 +1908,15 @@ if('serviceWorker' in navigator){
 
 setInterval(()=>{if(!document.hidden) checkUpdate(false);},120000);
 let hiddenAt=0;
+root.addEventListener('keydown',e=>{
+  if(e.key==='Enter'&&e.target.dataset&&e.target.dataset.act==='qi'){
+    e.preventDefault();
+    handle('qi-add',null).then(render).catch(showError);
+  }
+});
+
 document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&st.menu&&st.screen==='app'){st.menu=false;render();return;}
   if(!st.story||st.screen!=='app') return;
   const act=e.key==='Escape'?'story-close':e.key==='ArrowRight'?'story-next':e.key==='ArrowLeft'?'story-prev':null;
   if(!act) return;
