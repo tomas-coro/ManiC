@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {TYPES,pad,isoDate,flowOf,balance,monthKey,monthsStats,prevMonthKey,deltas,prevOf,daysTogether,togetherLabel,monthGrid,monthRange,typesOnDay,countsOnDay,monthStats,daysSince,agoLabel,whoLabel,whoFromChoice,MOMENTS,fasciaOf,whoOf,heatMap,weekdayCounts,records,momentCounts,searchNotes,IDEA_CATS,IDEA_EMOJI,splitIdeas,lastEmoji,ideaFolders,pipFill,cleanFolderPrefs,folderOrder,moveCat,arrangeFolders} from './logic.js';
+import {TYPES,pad,isoDate,flowOf,balance,monthKey,monthsStats,prevMonthKey,deltas,prevOf,daysTogether,togetherLabel,monthGrid,monthRange,typesOnDay,countsOnDay,monthStats,daysSince,agoLabel,whoLabel,whoFromChoice,MOMENTS,fasciaOf,whoOf,heatMap,weekdayCounts,records,momentCounts,searchNotes,searchIdeas,IDEA_CATS,IDEA_EMOJI,splitIdeas,lastEmoji,ideaFolders,pipFill,cleanFolderPrefs,folderOrder,reorderCats,arrangeFolders} from './logic.js';
 
 test('pad aggiunge lo zero',()=>{
   assert.equal(pad(3),'03');
@@ -478,11 +478,27 @@ test('folderOrder: senza scelte resta l\'ordine originale, le scelte vanno in te
   assert.deepEqual(folderOrder(['Kink','Atti']),['Kink','Atti','Posizioni','Luoghi','Fantasie','Esperienze','Altro']);
 });
 
-test('moveCat sposta di un posto e si ferma ai bordi',()=>{
-  assert.deepEqual(moveCat([],'Posizioni',-1).slice(0,2),['Posizioni','Atti']);
-  assert.deepEqual(moveCat([],'Atti',-1),IDEA_CATS);
-  assert.deepEqual(moveCat([],'Altro',1),IDEA_CATS);
-  assert.equal(moveCat([],'Pizza',1).length,7);
+test('reorderCats sposta una cartella da un posto a un altro e ignora indici fuori misura',()=>{
+  assert.deepEqual(reorderCats([],4,0).slice(0,3),['Kink','Atti','Posizioni']);
+  assert.deepEqual(reorderCats([],0,2).slice(0,3),['Posizioni','Luoghi','Atti']);
+  assert.deepEqual(reorderCats([],2,2),IDEA_CATS);
+  assert.deepEqual(reorderCats([],-1,3),IDEA_CATS);
+  assert.deepEqual(reorderCats([],1,9),IDEA_CATS);
+});
+
+test('searchIdeas cerca in titolo e nota senza badare a maiuscole e accenti, dalla più recente',()=>{
+  const ideas=[
+    {id:1,title:'Cena a lume di candela',note:'',created_at:'2026-11-01'},
+    {id:2,title:'Weekend',note:'una CENA fuori',created_at:'2026-11-05'},
+    {id:3,title:'Massaggio',note:'olio',created_at:'2026-11-09'},
+    {id:4,title:'Città',note:null,created_at:'2026-11-10'}
+  ];
+  const r=searchIdeas(ideas,'cena');
+  assert.deepEqual(r.map(x=>x.idea.id),[2,1]);
+  assert.deepEqual(r[0].noteRanges,[[4,8]]);
+  assert.deepEqual(r[1].titleRanges,[[0,4]]);
+  assert.deepEqual(searchIdeas(ideas,'citta').map(x=>x.idea.id),[4]);
+  assert.deepEqual(searchIdeas(ideas,'c'),[]);
 });
 
 test('arrangeFolders nasconde le scelte e rispetta l\'ordine, anche con Altro in mezzo',()=>{

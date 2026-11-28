@@ -235,19 +235,36 @@ function fold(str){
   return {s,map};
 }
 
+function findRanges(text,q){
+  const {s,map}=fold(String(text||''));
+  const ranges=[];
+  let at=s.indexOf(q);
+  while(at!==-1){
+    ranges.push([map[at],map[at+q.length-1]+1]);
+    at=s.indexOf(q,at+q.length);
+  }
+  return ranges;
+}
+
+export function searchIdeas(ideas,query){
+  const q=fold(String(query)).s.trim();
+  if(q.length<2) return [];
+  const out=[];
+  ideas.forEach(i=>{
+    const titleRanges=findRanges(i.title,q);
+    const noteRanges=findRanges(i.note,q);
+    if(titleRanges.length||noteRanges.length) out.push({idea:i,titleRanges,noteRanges});
+  });
+  return out.sort((a,b)=>a.idea.created_at<b.idea.created_at?1:a.idea.created_at>b.idea.created_at?-1:0);
+}
+
 export function searchNotes(events,query){
   const q=fold(String(query)).s.trim();
   if(q.length<2) return [];
   const out=[];
   events.forEach(e=>{
     if(!e.note) return;
-    const {s,map}=fold(e.note);
-    const ranges=[];
-    let at=s.indexOf(q);
-    while(at!==-1){
-      ranges.push([map[at],map[at+q.length-1]+1]);
-      at=s.indexOf(q,at+q.length);
-    }
+    const ranges=findRanges(e.note,q);
     if(ranges.length) out.push({event:e,ranges});
   });
   return out.sort((a,b)=>a.event.event_date<b.event.event_date?1:a.event.event_date>b.event.event_date?-1:0);
@@ -318,12 +335,11 @@ export function folderOrder(order){
   return [...IDEA_CATS].sort((a,b)=>rank(a)-rank(b));
 }
 
-export function moveCat(order,cat,dir){
+export function reorderCats(order,from,to){
   const full=folderOrder(order);
-  const i=full.indexOf(cat);
-  const j=i+dir;
-  if(i<0||j<0||j>=full.length) return full;
-  [full[i],full[j]]=[full[j],full[i]];
+  if(from===to||from<0||to<0||from>=full.length||to>=full.length) return full;
+  const [c]=full.splice(from,1);
+  full.splice(to,0,c);
   return full;
 }
 

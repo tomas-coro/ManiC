@@ -1,4 +1,4 @@
-import {periodRecap,recapPeriods,dueRecaps,ideasRecap,TYPES,MESI,GIORNI,DOW,isoDate,monthGrid,monthRange,typesOnDay,countsOnDay,monthStats,daysSince,agoLabel,flowOf,MOMENTS,fasciaOf,whoOf,TOGETHER_SINCE,balance,monthKey,monthsStats,prevMonthKey,prevOf,daysTogether,togetherLabel,heatMap,weekdayCounts,records,momentCounts,searchNotes,IDEA_CATS,IDEA_EMOJI,splitIdeas,lastEmoji,ideaFolders,pipFill,cleanFolderPrefs,folderOrder,moveCat,arrangeFolders} from './logic.js';
+import {periodRecap,recapPeriods,dueRecaps,ideasRecap,TYPES,MESI,GIORNI,DOW,isoDate,monthGrid,monthRange,typesOnDay,countsOnDay,monthStats,daysSince,agoLabel,flowOf,MOMENTS,fasciaOf,whoOf,TOGETHER_SINCE,balance,monthKey,monthsStats,prevMonthKey,prevOf,daysTogether,togetherLabel,heatMap,weekdayCounts,records,momentCounts,searchNotes,IDEA_CATS,IDEA_EMOJI,splitIdeas,lastEmoji,ideaFolders,pipFill,cleanFolderPrefs,folderOrder,reorderCats,arrangeFolders,searchIdeas} from './logic.js';
 import {SPRITE} from './icons.js';
 import {recapCards,recapEntry,recapRows,storyOpen,recapStoryInner} from './recap.js';
 import * as api from './api.js';
@@ -62,6 +62,7 @@ const st={
   ideasErr:'',
   ideaF:null,
   ideaMan:false,
+  ideaOrd:false,
   menu:false,
   focusQa:false,
   idea:null,
@@ -737,24 +738,24 @@ function saveFolderPrefs(p){
   foldPrefs=p;
 }
 
-const FM_UP='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>';
-const FM_DOWN='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+const FM_GRIP='<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.7"/><circle cx="15" cy="6" r="1.7"/><circle cx="9" cy="12" r="1.7"/><circle cx="15" cy="12" r="1.7"/><circle cx="9" cy="18" r="1.7"/><circle cx="15" cy="18" r="1.7"/></svg>';
 const FM_SLIDERS='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>';
 
 function foldersManage(){
   const p=folderPrefs();
-  const order=folderOrder(p.order);
-  const rows=order.map((cat,i)=>{
+  const ord=st.ideaOrd;
+  const rows=folderOrder(p.order).map(cat=>{
     const {todo,done}=splitIdeas(st.ideas,cat);
     const n=todo.length+done.length;
     const hid=p.hidden.includes(cat);
     const sub=hid?(n?n+(n===1?' idea nascosta':' idee nascoste'):'Nascosta'):cat==='Altro'&&!n?'Compare da sola quando ha idee':n+(n===1?' idea':' idee');
-    return '<div class="fmr'+(hid?' off':'')+'"><span class="fmg" aria-hidden="true">'+FOLDER_EMO[cat]+'</span><span class="fmn"><b>'+cat+'</b><small>'+sub+'</small></span>'
-      +'<button class="fmm" data-act="fm-up" data-v="'+cat+'" aria-label="Sposta su: '+cat+'"'+(i?'':' disabled')+'>'+FM_UP+'</button>'
-      +'<button class="fmm" data-act="fm-down" data-v="'+cat+'" aria-label="Sposta giù: '+cat+'"'+(i===order.length-1?' disabled':'')+'>'+FM_DOWN+'</button>'
-      +'<button class="fmt" data-act="fm-hide" data-v="'+cat+'" aria-pressed="'+hid+'">'+(hid?'Mostra':'Nascondi')+'</button></div>';
+    return '<div class="fmr'+(hid?' off':'')+'" data-cat="'+cat+'">'
+      +(ord?'<span class="fmgrip" role="img" aria-label="Trascina per spostare: '+cat+'">'+FM_GRIP+'</span>':'')
+      +'<span class="fmg" aria-hidden="true">'+FOLDER_EMO[cat]+'</span><span class="fmn"><b>'+cat+'</b><small>'+sub+'</small></span>'
+      +(ord?'':'<button class="fmt" data-act="fm-hide" data-v="'+cat+'" aria-pressed="'+hid+'">'+(hid?'Mostra':'Nascondi')+'</button>')+'</div>';
   }).join('');
-  return '<div class="fm"><p class="fm-hint">Sposta con le frecce. Nascondere una cartella non cancella le idee: tornano visibili quando la mostri.</p>'+rows+'</div>';
+  const hint=ord?'Trascina il simbolo a sinistra su o giù. Quando hai finito tocca Fine.':'Nascondere una cartella non cancella le idee: tornano visibili quando la mostri. Per cambiare l\'ordine tocca Riordina.';
+  return '<div class="fm'+(ord?' ord':'')+'"><p class="fm-hint">'+hint+'</p>'+rows+'</div>';
 }
 
 function folderCard(f){
@@ -788,7 +789,7 @@ function ideasBody(){
 }
 
 function ideasHead(){
-  if(st.ideaMan) return '<div class="hd hd-back"><button class="gear" data-act="fm-back" aria-label="Torna alle cartelle">&lsaquo;</button><h1 class="pg-t">Cartelle</h1><span></span></div>';
+  if(st.ideaMan) return '<div class="hd hd-back hd-fm"><button class="gear" data-act="fm-back" aria-label="Torna alle cartelle">&lsaquo;</button><h1 class="pg-t">Cartelle</h1><button class="fmrio" data-act="fm-ord">'+(st.ideaOrd?'Fine':'Riordina')+'</button></div>';
   if(!st.ideaF) return '<div class="hd hd-back"><button class="gear" data-act="tab-cal" aria-label="Torna al calendario">&lsaquo;</button><h1 class="pg-t">Idee</h1><button class="gear fmo" data-act="fm-open" aria-label="Gestisci le cartelle">'+FM_SLIDERS+'</button></div>';
   return '<div class="hd hd-back"><button class="gear" data-act="idea-back" aria-label="Torna alle cartelle">&lsaquo;</button><h1 class="pg-t">'+st.ideaF+'</h1><span></span></div>';
 }
@@ -910,7 +911,7 @@ function hl(note,ranges){
   return out+esc(note.slice(at));
 }
 
-const SEARCH_BAR='<div class="srch"><label class="srch-f">'+LENS+'<input id="q" type="search" data-act="q" placeholder="Cerca nelle note" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search" aria-label="Cerca nelle note"></label><button class="srch-x" data-act="tab-cal">Annulla</button></div>';
+const SEARCH_BAR='<div class="srch"><label class="srch-f">'+LENS+'<input id="q" type="search" data-act="q" placeholder="Cerca nelle note e nelle idee" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search" aria-label="Cerca nelle note e nelle idee"></label><button class="srch-x" data-act="tab-cal">Annulla</button></div>';
 
 function resultRow(r){
   const e=r.event;
@@ -919,16 +920,31 @@ function resultRow(r){
   return '<button class="sr" data-act="sres" data-iso="'+e.event_date+'">'+icon(e.type)+'<span class="sr-b"><span class="sr-m"><b>'+when+'</b> · '+e.type+(e.moment?' · '+momLabel(e.moment).toLowerCase():'')+'</span><span class="sr-n">'+hl(e.note,r.ranges)+'</span></span></button>';
 }
 
+function ideaResultRow(r){
+  const i=r.idea;
+  const meta='<b>'+esc(i.cats.join(', '))+'</b>'+(i.done_on?' · fatta il '+ideaDate(i.done_on):'');
+  return '<button class="sr" data-act="idea-edit" data-id="'+i.id+'"><span class="sr-e" aria-hidden="true">'+(i.emoji?esc(i.emoji):'💡')+'</span><span class="sr-b"><span class="sr-m">'+meta+'</span><span class="sr-n">'+hl(i.title,r.titleRanges)+'</span>'+(i.note?'<span class="sr-t">'+hl(i.note,r.noteRanges)+'</span>':'')+'</span></button>';
+}
+
 function searchBody(){
   if(!st.all){
     return st.allErr?'<p class="empty">Non riesco a leggere i dati.</p><button class="link" data-act="retry-stats">Riprova</button>':'<p class="empty">Carico i dati…</p>';
   }
-  if(!st.all.some(e=>e.note&&e.note.trim())) return '<p class="empty">Ancora nessuna nota: scrivila quando segni un atto.</p>';
+  const hasNotes=st.all.some(e=>e.note&&e.note.trim());
+  const hasIdeas=!!(st.ideas&&st.ideas.length);
+  if(!hasNotes&&!hasIdeas){
+    return !st.ideas&&!st.ideasErr?'<p class="empty">Carico i dati…</p>':'<p class="empty">Ancora nessuna nota né idea: scrivile quando segni un atto o ne aggiungi una.</p>';
+  }
   const q=(st.q||'').trim();
   if(q.length<2) return '<p class="empty">Scrivi almeno 2 lettere per cercare.</p>';
-  const res=searchNotes(st.all,q);
-  if(!res.length) return '<p class="empty">Nessuna nota con «'+esc(q)+'».</p>';
-  return '<div class="sr-c" role="status">'+res.length+(res.length===1?' risultato':' risultati')+'</div><div class="sr-l">'+res.map(resultRow).join('')+'</div>';
+  const notes=searchNotes(st.all,q);
+  const ideas=st.ideas?searchIdeas(st.ideas,q):[];
+  const tot=notes.length+ideas.length;
+  if(!tot) return '<p class="empty">Niente con «'+esc(q)+'».</p>'+(!st.ideas&&st.ideasErr?'<p class="empty">Le idee non si sono caricate: '+esc(st.ideasErr)+'</p>':'');
+  let h='<div class="sr-c" role="status">'+tot+(tot===1?' risultato':' risultati')+'</div>';
+  if(notes.length) h+='<div class="sr-g">Note del calendario</div><div class="sr-l">'+notes.map(resultRow).join('')+'</div>';
+  if(ideas.length) h+='<div class="sr-g">Idee</div><div class="sr-l">'+ideas.map(ideaResultRow).join('')+'</div>';
+  return h;
 }
 
 function searchParts(){
@@ -1575,6 +1591,7 @@ async function handle(act,t){
     if(!st.me) return;
     st.page='search';st.sheet=null;st.error='';st.q='';
     if(!st.all&&!st.allLoading) loadStats();
+    if(!st.ideas) loadIdeas(true);
   }
   else if(act==='sres'){
     const [yy,mm]=t.dataset.iso.split('-').map(Number);
@@ -1666,18 +1683,15 @@ async function handle(act,t){
   }
   else if(act==='ideas'){
     if(!st.me) return;
-    st.page='ideas';st.sheet=null;st.error='';st.ideaMan=false;
+    st.page='ideas';st.sheet=null;st.error='';st.ideaMan=false;st.ideaOrd=false;
     if(!st.ideas) await loadIdeas(false);
   }
   else if(act==='retry-ideas'){await loadIdeas(false);}
   else if(act==='if'){st.ideaF=t.dataset.v||null;}
   else if(act==='idea-back'){st.ideaF=null;}
   else if(act==='fm-open'){st.ideaMan=true;}
-  else if(act==='fm-back'){st.ideaMan=false;}
-  else if(act==='fm-up'||act==='fm-down'){
-    const p=folderPrefs();
-    saveFolderPrefs({order:moveCat(p.order,t.dataset.v,act==='fm-up'?-1:1),hidden:p.hidden});
-  }
+  else if(act==='fm-back'){st.ideaMan=false;st.ideaOrd=false;}
+  else if(act==='fm-ord'){st.ideaOrd=!st.ideaOrd;}
   else if(act==='fm-hide'){
     const p=folderPrefs();
     const c=t.dataset.v;
@@ -1849,6 +1863,11 @@ root.addEventListener('click',async e=>{
   try{await handle(t.dataset.act,t);}catch(err){showError(err);}
 },true);
 
+function backAct(){
+  if(st.page==='ideas') return st.ideaMan?'fm-back':st.ideaF?'idea-back':'tab-cal';
+  return 'tab-cal';
+}
+
 let touch=null;
 const SWIPE=60;
 const CLOSE_DRAG=90;
@@ -1861,9 +1880,54 @@ function springBack(el){
   anim(el,[{transform:from},{transform:'none'}],200);
 }
 
+let fmDrag=null;
+root.addEventListener('pointerdown',e=>{
+  const g=e.target.closest('.fmgrip');
+  if(!g||!st.ideaMan||!st.ideaOrd) return;
+  const rows=[...root.querySelectorAll('.fmr')];
+  const row=g.closest('.fmr');
+  const from=rows.indexOf(row);
+  if(from<0||rows.length<2) return;
+  fmDrag={row,rows,from,to:from,y:e.clientY,id:e.pointerId,step:rows[1].getBoundingClientRect().top-rows[0].getBoundingClientRect().top};
+  g.setPointerCapture(e.pointerId);
+  row.classList.add('lift');
+  e.preventDefault();
+});
+root.addEventListener('pointermove',e=>{
+  const d=fmDrag;
+  if(!d||e.pointerId!==d.id) return;
+  const mv=Math.max(-d.from*d.step,Math.min((d.rows.length-1-d.from)*d.step,e.clientY-d.y));
+  d.row.style.transform='translateY('+mv+'px)';
+  d.to=d.from+Math.round(mv/d.step);
+  d.rows.forEach((r,i)=>{
+    if(r===d.row) return;
+    const shift=d.to>d.from&&i>d.from&&i<=d.to?-d.step:d.to<d.from&&i>=d.to&&i<d.from?d.step:0;
+    r.style.transform=shift?'translateY('+shift+'px)':'';
+  });
+});
+function endFmDrag(e,commit){
+  const d=fmDrag;
+  if(!d||e.pointerId!==d.id) return;
+  fmDrag=null;
+  const move=commit&&d.to!==d.from&&d.row.isConnected;
+  d.rows.forEach(r=>{
+    if(move) r.style.transition='none';
+    r.style.transform='';
+    r.classList.remove('lift');
+  });
+  if(!move) return;
+  try{
+    const p=folderPrefs();
+    saveFolderPrefs({order:reorderCats(p.order,d.from,d.to),hidden:p.hidden});
+  }catch(err){showError(err);return;}
+  render();
+}
+root.addEventListener('pointerup',e=>endFmDrag(e,true));
+root.addEventListener('pointercancel',e=>endFmDrag(e,false));
+
 root.addEventListener('touchstart',e=>{
   const p=e.touches[0];
-  touch=e.touches.length===1&&!e.target.closest('input,.gm-s,.hfl,.hms,.s-cols')?{x:p.clientX,y:p.clientY,sheet:!!e.target.closest('.sheet'),top:(e.target.closest('.sh-bd')||{}).scrollTop||0,drag:null}:null;
+  touch=e.touches.length===1&&!e.target.closest('input,.gm-s,.hfl,.hms,.s-cols,.fmgrip')?{x:p.clientX,y:p.clientY,sheet:!!e.target.closest('.sheet'),top:(e.target.closest('.sh-bd')||{}).scrollTop||0,drag:null}:null;
 },{passive:true});
 root.addEventListener('touchmove',e=>{
   if(!touch||st.screen!=='app') return;
@@ -1887,7 +1951,7 @@ root.addEventListener('touchend',async e=>{
   if(t0.sheet){
     if(dy>CLOSE_DRAG&&dy>Math.abs(dx)*1.5&&t0.top===0) act=st.sheet==='add'?'cancel':'close';
     else if(t0.drag==='sheet') springBack(root.querySelector('.sheet:not(.closing)'));
-  }else if(st.page&&!st.sheet&&!st.story&&dx>SWIPE&&dx>Math.abs(dy)*1.5) act='tab-cal';
+  }else if(st.page&&!st.sheet&&!st.story&&dx>SWIPE&&dx>Math.abs(dy)*1.5) act=backAct();
   if(!act) return;
   try{await handle(act,null);}catch(err){showError(err);}
 },{passive:true});
