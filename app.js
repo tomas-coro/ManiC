@@ -1685,6 +1685,7 @@ async function handle(act,t){
     const [yy,mm]=date.split('-').map(Number);
     st.page=null;st.sel=date;
     startAdd(date,null);
+    if(date!==todayIso) st.addMom='nd';
     st.note=i.title.slice(0,80);
     if(st.y!==yy||st.m!==mm-1){st.y=yy;st.m=mm-1;loadAll();}
   }
