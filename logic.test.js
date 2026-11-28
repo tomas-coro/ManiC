@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {TYPES,pad,isoDate,flowOf,balance,monthKey,monthsStats,prevMonthKey,deltas,prevOf,daysTogether,togetherLabel,monthGrid,monthRange,typesOnDay,countsOnDay,monthStats,daysSince,agoLabel,whoLabel,whoFromChoice,MOMENTS,fasciaOf,whoOf,heatMap,weekdayCounts,records,momentCounts,searchNotes,IDEA_CATS,IDEA_EMOJI,splitIdeas,lastEmoji,ideaFolders,pipFill} from './logic.js';
+import {TYPES,pad,isoDate,flowOf,balance,monthKey,monthsStats,prevMonthKey,deltas,prevOf,daysTogether,togetherLabel,monthGrid,monthRange,typesOnDay,countsOnDay,monthStats,daysSince,agoLabel,whoLabel,whoFromChoice,MOMENTS,fasciaOf,whoOf,heatMap,weekdayCounts,records,momentCounts,searchNotes,IDEA_CATS,IDEA_EMOJI,splitIdeas,lastEmoji,ideaFolders,pipFill,cleanFolderPrefs,folderOrder,moveCat,arrangeFolders} from './logic.js';
 
 test('pad aggiunge lo zero',()=>{
   assert.equal(pad(3),'03');
@@ -465,4 +465,28 @@ test('pipFill: un pallino per idea fino a 8, poi in proporzione ma mai tutto pie
   assert.deepEqual(pipFill(19,1),{count:8,filled:1});
   assert.deepEqual(pipFill(1,19),{count:8,filled:7});
   assert.deepEqual(pipFill(10,10),{count:8,filled:4});
+});
+
+test('cleanFolderPrefs scarta valori strani, doppioni e cartelle sconosciute',()=>{
+  assert.deepEqual(cleanFolderPrefs(null),{order:[],hidden:[]});
+  assert.deepEqual(cleanFolderPrefs({order:'x',hidden:5}),{order:[],hidden:[]});
+  assert.deepEqual(cleanFolderPrefs({order:['Kink','Kink','Pizza'],hidden:['Luoghi','Boh']}),{order:['Kink'],hidden:['Luoghi']});
+});
+
+test('folderOrder: senza scelte resta l\'ordine originale, le scelte vanno in testa e le nuove in coda',()=>{
+  assert.deepEqual(folderOrder([]),IDEA_CATS);
+  assert.deepEqual(folderOrder(['Kink','Atti']),['Kink','Atti','Posizioni','Luoghi','Fantasie','Esperienze','Altro']);
+});
+
+test('moveCat sposta di un posto e si ferma ai bordi',()=>{
+  assert.deepEqual(moveCat([],'Posizioni',-1).slice(0,2),['Posizioni','Atti']);
+  assert.deepEqual(moveCat([],'Atti',-1),IDEA_CATS);
+  assert.deepEqual(moveCat([],'Altro',1),IDEA_CATS);
+  assert.equal(moveCat([],'Pizza',1).length,7);
+});
+
+test('arrangeFolders nasconde le scelte e rispetta l\'ordine, anche con Altro in mezzo',()=>{
+  const folders=ideaFolders([{id:1,cats:['Altro'],done_on:null,created_at:'2026-11-01'}]);
+  const r=arrangeFolders(folders,{order:['Altro','Kink'],hidden:['Luoghi']});
+  assert.deepEqual(r.map(f=>f.cat),['Altro','Kink','Atti','Posizioni','Fantasie','Esperienze']);
 });

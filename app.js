@@ -1,4 +1,4 @@
-import {periodRecap,recapPeriods,dueRecaps,ideasRecap,TYPES,MESI,GIORNI,DOW,isoDate,monthGrid,monthRange,typesOnDay,countsOnDay,monthStats,daysSince,agoLabel,flowOf,MOMENTS,fasciaOf,whoOf,TOGETHER_SINCE,balance,monthKey,monthsStats,prevMonthKey,prevOf,daysTogether,togetherLabel,heatMap,weekdayCounts,records,momentCounts,searchNotes,IDEA_CATS,IDEA_EMOJI,splitIdeas,lastEmoji,ideaFolders,pipFill} from './logic.js';
+import {periodRecap,recapPeriods,dueRecaps,ideasRecap,TYPES,MESI,GIORNI,DOW,isoDate,monthGrid,monthRange,typesOnDay,countsOnDay,monthStats,daysSince,agoLabel,flowOf,MOMENTS,fasciaOf,whoOf,TOGETHER_SINCE,balance,monthKey,monthsStats,prevMonthKey,prevOf,daysTogether,togetherLabel,heatMap,weekdayCounts,records,momentCounts,searchNotes,IDEA_CATS,IDEA_EMOJI,splitIdeas,lastEmoji,ideaFolders,pipFill,cleanFolderPrefs,folderOrder,moveCat,arrangeFolders} from './logic.js';
 import {SPRITE} from './icons.js';
 import {recapCards,recapEntry,recapRows,storyOpen,recapStoryInner} from './recap.js';
 import * as api from './api.js';
@@ -9,6 +9,7 @@ import {validPin,hasPin,setPin,checkPin,pinLength,lockLeft,failsLeft,recordFail,
 const root=document.getElementById('root');
 const LOCK_KEY='manic-autolock';
 const COVER_KEY='manic-cover';
+const FOLD_KEY='manic-cartelle';
 const LOCK_OPTS=[['subito','Subito',0],['1','1 min',60000],['5','5 min',300000]];
 let now=new Date();
 let todayIso=isoDate(now.getFullYear(),now.getMonth(),now.getDate());
@@ -60,6 +61,7 @@ const st={
   ideas:null,
   ideasErr:'',
   ideaF:null,
+  ideaMan:false,
   menu:false,
   focusQa:false,
   idea:null,
@@ -722,6 +724,39 @@ const FOLDER_EMO={'Atti':'💋','Posizioni':'🤸','Luoghi':'📍','Fantasie':'�
 const FOLDER_CLR={'Atti':'var(--c-sesso)','Posizioni':'var(--c-pompino)','Luoghi':'var(--c-ditalini)','Fantasie':'var(--c-anale)','Kink':'var(--c-leccata)','Esperienze':'var(--gold)','Altro':'var(--dm)'};
 const CHECK_SVG='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg>';
 
+let foldPrefs=null;
+function folderPrefs(){
+  if(foldPrefs) return foldPrefs;
+  let raw=null;
+  try{raw=JSON.parse(localStorage.getItem(FOLD_KEY)||'null');}catch(e){console.warn('cartelle illeggibili',e);}
+  foldPrefs=cleanFolderPrefs(raw);
+  return foldPrefs;
+}
+function saveFolderPrefs(p){
+  setPref(FOLD_KEY,JSON.stringify(p));
+  foldPrefs=p;
+}
+
+const FM_UP='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>';
+const FM_DOWN='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+const FM_SLIDERS='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>';
+
+function foldersManage(){
+  const p=folderPrefs();
+  const order=folderOrder(p.order);
+  const rows=order.map((cat,i)=>{
+    const {todo,done}=splitIdeas(st.ideas,cat);
+    const n=todo.length+done.length;
+    const hid=p.hidden.includes(cat);
+    const sub=hid?(n?n+(n===1?' idea nascosta':' idee nascoste'):'Nascosta'):cat==='Altro'&&!n?'Compare da sola quando ha idee':n+(n===1?' idea':' idee');
+    return '<div class="fmr'+(hid?' off':'')+'"><span class="fmg" aria-hidden="true">'+FOLDER_EMO[cat]+'</span><span class="fmn"><b>'+cat+'</b><small>'+sub+'</small></span>'
+      +'<button class="fmm" data-act="fm-up" data-v="'+cat+'" aria-label="Sposta su: '+cat+'"'+(i?'':' disabled')+'>'+FM_UP+'</button>'
+      +'<button class="fmm" data-act="fm-down" data-v="'+cat+'" aria-label="Sposta giù: '+cat+'"'+(i===order.length-1?' disabled':'')+'>'+FM_DOWN+'</button>'
+      +'<button class="fmt" data-act="fm-hide" data-v="'+cat+'" aria-pressed="'+hid+'">'+(hid?'Mostra':'Nascondi')+'</button></div>';
+  }).join('');
+  return '<div class="fm"><p class="fm-hint">Sposta con le frecce. Nascondere una cartella non cancella le idee: tornano visibili quando la mostri.</p>'+rows+'</div>';
+}
+
 function folderCard(f){
   const t=f.total, all=t>0&&!f.todo.length;
   const {count,filled}=pipFill(f.todo.length,f.done.length);
@@ -739,9 +774,11 @@ function ideasBody(){
     if(st.ideasErr) return '<div class="banner" role="alert">'+esc(st.ideasErr)+'<button class="link" data-act="retry-ideas">Riprova</button></div>';
     return ideasSkeleton();
   }
+  if(st.ideaMan) return foldersManage();
   if(!st.ideaF){
     let h=st.ideas.length?'':'<p class="ids-empty">Ancora nessuna idea: scrivi la prima.</p>';
-    h+='<div class="fgr">'+ideaFolders(st.ideas).map(folderCard).join('')+'</div>';
+    const shown=arrangeFolders(ideaFolders(st.ideas),folderPrefs());
+    h+=shown.length?'<div class="fgr">'+shown.map(folderCard).join('')+'</div>':'<p class="ids-empty">Hai nascosto tutte le cartelle: riattivane una dal pulsante in alto a destra.</p>';
     return h+'<div class="ids-end" aria-hidden="true"></div>';
   }
   const {todo,done}=splitIdeas(st.ideas,st.ideaF);
@@ -751,7 +788,8 @@ function ideasBody(){
 }
 
 function ideasHead(){
-  if(!st.ideaF) return BACK('Idee');
+  if(st.ideaMan) return '<div class="hd hd-back"><button class="gear" data-act="fm-back" aria-label="Torna alle cartelle">&lsaquo;</button><h1 class="pg-t">Cartelle</h1><span></span></div>';
+  if(!st.ideaF) return '<div class="hd hd-back"><button class="gear" data-act="tab-cal" aria-label="Torna al calendario">&lsaquo;</button><h1 class="pg-t">Idee</h1><button class="gear fmo" data-act="fm-open" aria-label="Gestisci le cartelle">'+FM_SLIDERS+'</button></div>';
   return '<div class="hd hd-back"><button class="gear" data-act="idea-back" aria-label="Torna alle cartelle">&lsaquo;</button><h1 class="pg-t">'+st.ideaF+'</h1><span></span></div>';
 }
 
@@ -762,7 +800,7 @@ function quickIdea(){
 }
 
 function ideasParts(){
-  return [['hd',ideasHead()],['banner',banner()],['offline',offlineBar()],['qa',quickIdea()],['body',body(ideasBody())]];
+  return [['hd',ideasHead()],['banner',banner()],['offline',offlineBar()],['qa',st.ideaMan?'':quickIdea()],['body',body(ideasBody())]];
 }
 
 function ideaPanel(){
@@ -1618,12 +1656,23 @@ async function handle(act,t){
   }
   else if(act==='ideas'){
     if(!st.me) return;
-    st.page='ideas';st.sheet=null;st.error='';
+    st.page='ideas';st.sheet=null;st.error='';st.ideaMan=false;
     if(!st.ideas) await loadIdeas(false);
   }
   else if(act==='retry-ideas'){await loadIdeas(false);}
   else if(act==='if'){st.ideaF=t.dataset.v||null;}
   else if(act==='idea-back'){st.ideaF=null;}
+  else if(act==='fm-open'){st.ideaMan=true;}
+  else if(act==='fm-back'){st.ideaMan=false;}
+  else if(act==='fm-up'||act==='fm-down'){
+    const p=folderPrefs();
+    saveFolderPrefs({order:moveCat(p.order,t.dataset.v,act==='fm-up'?-1:1),hidden:p.hidden});
+  }
+  else if(act==='fm-hide'){
+    const p=folderPrefs();
+    const c=t.dataset.v;
+    saveFolderPrefs({order:folderOrder(p.order),hidden:p.hidden.includes(c)?p.hidden.filter(x=>x!==c):[...p.hidden,c]});
+  }
   else if(act==='idea-edit'){
     const i=st.ideas&&st.ideas.find(x=>x.id===t.dataset.id);
     if(!i) return;

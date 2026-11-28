@@ -308,6 +308,30 @@ export function ideaFolders(ideas){
   }).filter(f=>f.cat!=='Altro'||f.total>0);
 }
 
+export function cleanFolderPrefs(raw){
+  const ok=a=>Array.isArray(a)?a.filter((c,i)=>IDEA_CATS.includes(c)&&a.indexOf(c)===i):[];
+  return {order:ok(raw&&raw.order),hidden:ok(raw&&raw.hidden)};
+}
+
+export function folderOrder(order){
+  const rank=c=>{const i=order.indexOf(c);return i<0?order.length+IDEA_CATS.indexOf(c):i;};
+  return [...IDEA_CATS].sort((a,b)=>rank(a)-rank(b));
+}
+
+export function moveCat(order,cat,dir){
+  const full=folderOrder(order);
+  const i=full.indexOf(cat);
+  const j=i+dir;
+  if(i<0||j<0||j>=full.length) return full;
+  [full[i],full[j]]=[full[j],full[i]];
+  return full;
+}
+
+export function arrangeFolders(folders,prefs){
+  const pos=folderOrder(prefs.order);
+  return folders.filter(f=>!prefs.hidden.includes(f.cat)).sort((a,b)=>pos.indexOf(a.cat)-pos.indexOf(b.cat));
+}
+
 export function pipFill(todoN,doneN,max=8){
   const total=todoN+doneN;
   const count=Math.min(total,max);
