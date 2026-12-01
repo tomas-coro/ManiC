@@ -390,6 +390,7 @@ button.s-r:active{background:var(--sf2)}
 .tl b{color:var(--tx);font-weight:700}
 .tl b.g{color:var(--gold)}
 .tl em{font-style:normal;margin:0 7px;color:var(--ln)}
+.tl .ic{vertical-align:-3px;margin:0 1px}
 .sk-tl{display:block;width:230px;height:14px}
 .filters{gap:7px}
 .fl{height:44px;min-width:44px;justify-content:center;padding:0 13px;border:1px solid var(--ln);border-radius:22px;background:var(--sf)}

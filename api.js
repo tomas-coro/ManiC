@@ -57,12 +57,6 @@ export async function loadAllEvents(){
   }
 }
 
-export async function lastEventDate(todayIso){
-  const {data,error}=await sb.from('events').select('event_date').lte('event_date',todayIso).order('event_date',{ascending:false}).limit(1);
-  fail(error,'Impossibile leggere l\'ultimo evento');
-  return data.length?data[0].event_date:null;
-}
-
 export async function addEvents(rows){
   const {data,error}=await sb.from('events').insert(rows).select('id,couple_id,event_date,type,who,note,moment');
   fail(error,'Salvataggio non riuscito');
@@ -105,6 +99,18 @@ export async function setSince(coupleId,iso){
   const {data,error}=await sb.from('couples').update({together_since:iso}).eq('id',coupleId).select('id');
   fail(error,'Data non salvata');
   if(!data.length) throw new Error('Data non salvata');
+}
+
+export async function loadFolderPrefs(){
+  const {data,error}=await sb.from('couples').select('idea_folders').limit(1);
+  fail(error,'Impossibile leggere le cartelle');
+  return data.length?data[0].idea_folders:null;
+}
+
+export async function setFolderPrefs(coupleId,prefs){
+  const {data,error}=await sb.from('couples').update({idea_folders:prefs}).eq('id',coupleId).select('id');
+  fail(error,'Cartelle non salvate');
+  if(!data.length) throw new Error('Cartelle non salvate');
 }
 
 export async function changePassword(email,current,next){

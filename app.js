@@ -52,7 +52,6 @@ const st={
   heatMo:null,
   recapSeen:null,
   story:null,
-  lastDate:null,
   y:now.getFullYear(),
   m:now.getMonth(),
   sel:null,
@@ -726,16 +725,49 @@ const FOLDER_CLR={'Atti':'var(--c-sesso)','Posizioni':'var(--c-pompino)','Luoghi
 const CHECK_SVG='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg>';
 
 let foldPrefs=null;
-function folderPrefs(){
-  if(foldPrefs) return foldPrefs;
+function localFolderPrefs(){
   let raw=null;
   try{raw=JSON.parse(localStorage.getItem(FOLD_KEY)||'null');}catch(e){console.warn('cartelle illeggibili',e);}
-  foldPrefs=cleanFolderPrefs(raw);
+  return cleanFolderPrefs(raw);
+}
+function mirrorFolderPrefs(p){
+  try{localStorage.setItem(FOLD_KEY,JSON.stringify(p));}catch(e){console.warn('cartelle non copiate sul telefono',e);}
+}
+function folderPrefs(){
+  if(!foldPrefs) foldPrefs=localFolderPrefs();
   return foldPrefs;
 }
-function saveFolderPrefs(p){
-  setPref(FOLD_KEY,JSON.stringify(p));
-  foldPrefs=p;
+async function saveFolderPrefs(next){
+  if(st.offline) throw new Error(OFFLINE_MSG);
+  const prev=folderPrefs();
+  foldPrefs=next;
+  mirrorFolderPrefs(next);
+  render();
+  try{
+    await api.setFolderPrefs(st.me.couple_id,next);
+  }catch(e){
+    foldPrefs=prev;
+    mirrorFolderPrefs(prev);
+    throw e;
+  }
+}
+async function loadFolders(){
+  if(!st.me) return;
+  try{
+    const remote=cleanFolderPrefs(await api.loadFolderPrefs());
+    const local=localFolderPrefs();
+    if(!remote.order.length&&!remote.hidden.length&&(local.order.length||local.hidden.length)){
+      await api.setFolderPrefs(st.me.couple_id,local);
+      foldPrefs=local;
+    }else{
+      foldPrefs=remote;
+      mirrorFolderPrefs(remote);
+    }
+  }catch(e){
+    console.warn('cartelle non sincronizzate',e);
+    if(!st.offline) toast('Cartelle non sincronizzate: '+(e&&e.message?e.message:'errore'));
+  }
+  if(st.screen==='app') render();
 }
 
 const FM_GRIP='<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.7"/><circle cx="15" cy="6" r="1.7"/><circle cx="9" cy="12" r="1.7"/><circle cx="15" cy="12" r="1.7"/><circle cx="9" cy="18" r="1.7"/><circle cx="15" cy="18" r="1.7"/></svg>';
@@ -867,9 +899,9 @@ async function refreshQuiet(){
   const y=st.y,m=st.m;
   try{
     const {from,to}=monthRange(y,m);
-    const [events,lastDate,all]=await Promise.all([api.loadEvents(from,to),api.lastEventDate(todayIso),api.loadAllEvents()]);
+    const [events,all]=await Promise.all([api.loadEvents(from,to),api.loadAllEvents()]);
     if(y!==st.y||m!==st.m||!st.session) return;
-    st.events=events;st.lastDate=lastDate;st.all=all;st.syncAt=Date.now();
+    st.events=events;st.all=all;st.syncAt=Date.now();
     persist();
     if(st.screen==='app') render();
   }catch(e){
@@ -987,7 +1019,8 @@ function calParts(){
   const sk=!st.fromCache&&(st.loading||!!st.loadErr);
   const stats=monthStats(sk?[]:st.events);
   const {offset,days}=monthGrid(st.y,st.m);
-  const ago=agoLabel(daysSince(st.lastDate,todayIso));
+  const lastType=st.filter||'sesso';
+  const ago=st.all?agoLabel(daysSince(lastOf(lastType),todayIso)):'...';
   const away=st.y!==now.getFullYear()||st.m!==now.getMonth();
   const P=[['hd','<div class="hd">'+wm()+'<span class="hd-r"><span class="dchip" aria-label="'+daysTogether(since(),todayIso)+' giorni insieme">'+HEART+'<b>'+daysTogether(since(),todayIso)+'</b><small>giorni</small></span>'+'<span class="hpill"><button class="gear" data-act="search" aria-label="Cerca nelle note">'+LENS+'</button></span></span></div>'],['banner',banner()],['offline',offlineBar()],['retry',retryBar()]];
   P.push(['mnav','<div class="mnav"><button data-act="prev" aria-label="Mese precedente">‹</button><h1>'+MESI[st.m]+' <i>'+st.y+'</i></h1>'+(away?'<button class="today-btn" data-act="today">Oggi</button>':'')+'<button data-act="next" aria-label="Mese successivo">›</button></div>']);
@@ -996,7 +1029,7 @@ function calParts(){
   const todayN=st.events.filter(e=>e.event_date===todayIso).length;
   const line=away
     ?'<b>'+stats.total+'</b> atti<em>·</em><b>'+stats.activeDays+'</b> giorni attivi'
-    :'<b class="g">Oggi</b> '+wdName+' '+td+'<em>·</em>'+(todayN?'segnato'+(todayN>1?' ('+todayN+')':''):'niente ancora')+'<em>·</em>ultima volta <b>'+ago+'</b>';
+    :'<b class="g">Oggi</b> '+wdName+' '+td+'<em>·</em>'+(todayN?'segnato'+(todayN>1?' ('+todayN+')':''):'niente ancora')+'<em>·</em>ultima volta '+icon(lastType,'sm')+' <b>'+ago+'</b>';
   P.push(['stats',(sk?'<p class="tl" aria-hidden="true"><i class="sk sk-tl"></i></p>':'<p class="tl">'+line+'</p>')]);
   P.push(['filters',(sk?skFilters():'<div class="filters" role="group" aria-label="Filtra per tipo"><button class="fl" data-act="filter" data-v="" aria-pressed="'+(st.filter===null)+'" aria-label="Tutti, '+stats.total+'">Tutti</button>'
     +TYPES.map(t=>'<button class="fl" style="--cc:var(--c-'+t+')" data-act="filter" data-v="'+t+'" aria-pressed="'+(st.filter===t)+'" aria-label="'+t+', '+stats.counts[t]+'">'+icon(t,'sm')+'</button>').join('')+'</div>')]);
@@ -1072,6 +1105,7 @@ function hideToast(){
 
 let shellPage;
 let shownMonth;
+let slideDir=0;
 const EASE='cubic-bezier(.22,.8,.3,1)';
 const reduceMotion=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -1148,7 +1182,10 @@ function renderApp(){
   if(page==='cal'){
     if(shownMonth!==undefined&&shownMonth!==mKey){
       fadeIn(main.querySelector('.mnav h1'));
-      fadeIn(main.querySelector('.grid'));
+      const g=main.querySelector('.grid');
+      if(slideDir) anim(g,[{transform:'translateX('+slideDir*36+'px)',opacity:0},{transform:'none',opacity:1}],230);
+      else fadeIn(g);
+      slideDir=0;
     }
     shownMonth=mKey;
   }
@@ -1228,9 +1265,9 @@ function monthFromAll(){
   return st.all.filter(e=>e.event_date>=from&&e.event_date<to);
 }
 
-function lastFromAll(){
+function lastOf(type){
   let best=null;
-  for(const e of st.all) if(e.event_date<=todayIso&&(!best||e.event_date>best)) best=e.event_date;
+  for(const e of st.all) if(e.type===type&&e.event_date<=todayIso&&(!best||e.event_date>best)) best=e.event_date;
   return best;
 }
 
@@ -1240,7 +1277,7 @@ function persist(){
 
 function goOffline(){
   st.offline=true;st.loadErr='';
-  if(st.all){st.events=monthFromAll();st.lastDate=lastFromAll();}
+  if(st.all) st.events=monthFromAll();
 }
 
 function syncLabel(ts){
@@ -1274,9 +1311,8 @@ async function loadAll(){
     }
     const {from,to}=monthRange(st.y,st.m);
     const events=await api.loadEvents(from,to);
-    const lastDate=await api.lastEventDate(todayIso);
     if(gen!==st.gen) return;
-    st.events=events;st.lastDate=lastDate;
+    st.events=events;
     st.offline=false;st.fromCache=false;st.syncAt=Date.now();
   }catch(e){
     console.warn('caricamento dati non riuscito',e);
@@ -1320,7 +1356,6 @@ async function enterApp(){
   if(c){
     Object.assign(st,{me:c.me,members:c.members,all:c.all,since:c.since||null,syncAt:c.at,fromCache:true});
     st.events=monthFromAll();
-    st.lastDate=lastFromAll();
   }
   render();
   loadAll();
@@ -1454,7 +1489,6 @@ async function applyEdit(id,patch){
     st.y=yy;st.m=mm-1;
     loadAll();
   }
-  st.lastDate=await api.lastEventDate(todayIso);
 }
 
 function patchEvent(id,patch){
@@ -1522,6 +1556,7 @@ async function handle(act,t){
   else if(act==='settings'){st.page='settings';st.sheet=null;st.error='';st.editName=null;}
   else if(act==='prev'||act==='next'){
     const dt=new Date(st.y,st.m+(act==='prev'?-1:1),1);
+    slideDir=act==='prev'?-1:1;
     st.y=dt.getFullYear();st.m=dt.getMonth();st.error='';
     loadAll();
   }
@@ -1540,6 +1575,7 @@ async function handle(act,t){
   else if(act==='plus-idea'){
     if(!st.me) return;
     st.menu=false;st.page='ideas';st.sheet=null;st.error='';st.focusQa=true;
+    loadFolders();
     if(!st.ideas) await loadIdeas(false);
   }
   else if(act==='plus-idea-full'){
@@ -1677,13 +1713,13 @@ async function handle(act,t){
       st.y=yy;st.m=mm-1;
       loadAll();
     }
-    st.lastDate=await api.lastEventDate(todayIso);
     const when=date===todayIso?'oggi':date===addDays(todayIso,-1)?'ieri':Number(date.slice(8))+' '+MESI[Number(date.slice(5,7))-1].toLowerCase();
     toast((list.length===1?'Salvato':list.length+' salvati')+' · '+when+(mom?', '+momLabel(mom).toLowerCase():''));
   }
   else if(act==='ideas'){
     if(!st.me) return;
     st.page='ideas';st.sheet=null;st.error='';st.ideaMan=false;st.ideaOrd=false;
+    loadFolders();
     if(!st.ideas) await loadIdeas(false);
   }
   else if(act==='retry-ideas'){await loadIdeas(false);}
@@ -1695,7 +1731,7 @@ async function handle(act,t){
   else if(act==='fm-hide'){
     const p=folderPrefs();
     const c=t.dataset.v;
-    saveFolderPrefs({order:folderOrder(p.order),hidden:p.hidden.includes(c)?p.hidden.filter(x=>x!==c):[...p.hidden,c]});
+    await saveFolderPrefs({order:folderOrder(p.order),hidden:p.hidden.includes(c)?p.hidden.filter(x=>x!==c):[...p.hidden,c]});
   }
   else if(act==='idea-edit'){
     const i=st.ideas&&st.ideas.find(x=>x.id===t.dataset.id);
@@ -1780,7 +1816,6 @@ async function handle(act,t){
     if(st.all) st.all=st.all.filter(e=>e.id!==t.dataset.id);
     persist();
     st.open=null;
-    st.lastDate=await api.lastEventDate(todayIso);
     toast('Rimosso: '+ev.type,ev);
   }
   else if(act==='undo'){
@@ -1797,7 +1832,6 @@ async function handle(act,t){
       if(back.event_date>=from&&back.event_date<to) st.events.push(back);
       if(st.all) st.all.push(back);
       persist();
-      st.lastDate=await api.lastEventDate(todayIso);
       toast('Ripristinato');
     }
   }
@@ -1905,7 +1939,7 @@ root.addEventListener('pointermove',e=>{
     r.style.transform=shift?'translateY('+shift+'px)':'';
   });
 });
-function endFmDrag(e,commit){
+async function endFmDrag(e,commit){
   const d=fmDrag;
   if(!d||e.pointerId!==d.id) return;
   fmDrag=null;
@@ -1918,9 +1952,8 @@ function endFmDrag(e,commit){
   if(!move) return;
   try{
     const p=folderPrefs();
-    saveFolderPrefs({order:reorderCats(p.order,d.from,d.to),hidden:p.hidden});
-  }catch(err){showError(err);return;}
-  render();
+    await saveFolderPrefs({order:reorderCats(p.order,d.from,d.to),hidden:p.hidden});
+  }catch(err){showError(err);}
 }
 root.addEventListener('pointerup',e=>endFmDrag(e,true));
 root.addEventListener('pointercancel',e=>endFmDrag(e,false));
@@ -1952,6 +1985,7 @@ root.addEventListener('touchend',async e=>{
     if(dy>CLOSE_DRAG&&dy>Math.abs(dx)*1.5&&t0.top===0) act=st.sheet==='add'?'cancel':'close';
     else if(t0.drag==='sheet') springBack(root.querySelector('.sheet:not(.closing)'));
   }else if(st.page&&!st.sheet&&!st.story&&dx>SWIPE&&dx>Math.abs(dy)*1.5) act=backAct();
+  else if(!st.page&&!st.sheet&&!st.menu&&Math.abs(dx)>SWIPE&&Math.abs(dx)>Math.abs(dy)*1.5) act=dx>0?'prev':'next';
   if(!act) return;
   try{await handle(act,null);}catch(err){showError(err);}
 },{passive:true});
