@@ -1029,8 +1029,8 @@ function calParts(){
   const todayN=st.events.filter(e=>e.event_date===todayIso).length;
   const line=away
     ?'<b>'+stats.total+'</b> atti<em>·</em><b>'+stats.activeDays+'</b> giorni attivi'
-    :'<b class="g">Oggi</b> '+wdName+' '+td+'<em>·</em>'+(todayN?'segnato'+(todayN>1?' ('+todayN+')':''):'niente ancora')+'<em>·</em>ultima volta '+icon(lastType,'sm')+' <b>'+ago+'</b>';
-  P.push(['stats',(sk?'<p class="tl" aria-hidden="true"><i class="sk sk-tl"></i></p>':'<p class="tl">'+line+'</p>')]);
+    :'<span class="td"><b class="g">Oggi</b> '+wdName+' '+td+'<em>·</em>'+(todayN?'segnato'+(todayN>1?' ('+todayN+')':''):'niente ancora')+'</span><span class="pill" style="--cc:var(--c-'+lastType+')" aria-label="Ultima volta: '+lastType+', '+ago+'">'+icon(lastType,'sm')+'<b>'+ago+'</b></span>';
+  P.push(['stats',(sk?'<p class="tl" aria-hidden="true"><i class="sk sk-tl"></i></p>':'<p class="tl'+(away?'':' tl-pill')+'">'+line+'</p>')]);
   P.push(['filters',(sk?skFilters():'<div class="filters" role="group" aria-label="Filtra per tipo"><button class="fl" data-act="filter" data-v="" aria-pressed="'+(st.filter===null)+'" aria-label="Tutti, '+stats.total+'">Tutti</button>'
     +TYPES.map(t=>'<button class="fl" style="--cc:var(--c-'+t+')" data-act="filter" data-v="'+t+'" aria-pressed="'+(st.filter===t)+'" aria-label="'+t+', '+stats.counts[t]+'">'+icon(t,'sm')+'</button>').join('')+'</div>')]);
   P.push(['dow','<div class="dow">'+DOW.map(d=>'<span>'+d+'</span>').join('')+'</div>']);
