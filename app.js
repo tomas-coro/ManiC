@@ -1,4 +1,4 @@
-import {periodRecap,recapPeriods,dueRecaps,ideasRecap,TYPES,MESI,GIORNI,DOW,isoDate,monthGrid,monthRange,typesOnDay,countsOnDay,monthStats,daysSince,agoLabel,flowOf,MOMENTS,fasciaOf,whoOf,TOGETHER_SINCE,balance,monthKey,monthsStats,prevMonthKey,prevOf,daysTogether,togetherLabel,heatMap,weekdayCounts,records,momentCounts,searchNotes,IDEA_CATS,IDEA_EMOJI,splitIdeas,lastEmoji,ideaFolders,pipFill,cleanFolderPrefs,folderOrder,reorderCats,arrangeFolders,searchIdeas} from './logic.js';
+import {periodRecap,recapPeriods,dueRecaps,ideasRecap,TYPES,MESI,GIORNI,DOW,isoDate,monthGrid,monthRange,typesOnDay,countsOnDay,monthStats,daysSince,agoLabel,flowOf,MOMENTS,fasciaOf,whoOf,TOGETHER_SINCE,balance,monthKey,monthsStats,prevMonthKey,prevOf,daysTogether,togetherLabel,heatMap,weekdayCounts,records,momentCounts,searchNotes,IDEA_CATS,IDEA_EMOJI,splitIdeas,lastEmoji,ideaFolders,pipFill,cleanFolderPrefs,folderOrder,reorderCats,arrangeFolders,searchIdeas,groupSessions,cameStats,HIS_ACTS} from './logic.js';
 import {SPRITE} from './icons.js';
 import {recapCards,recapEntry,recapRows,storyOpen,recapStoryInner} from './recap.js';
 import * as api from './api.js';
@@ -56,7 +56,8 @@ const st={
   m:now.getMonth(),
   sel:null,
   sheet:null,
-  counts:{sesso:0,pompino:0,leccata:0,anale:0,ditalini:0,spagnola:0},
+  steps:[],
+  ask:null,
   ideas:null,
   ideasErr:'',
   ideaF:null,
@@ -263,16 +264,37 @@ function stripDays(iso){
   return days;
 }
 
-function evItem(e){
+function evItem(e,num,solo){
   const open=st.open===e.id;
   const dis=st.offline?' disabled':'';
-  const sub=flowOf(e.type,st.me.slot)+(e.note?' · '+esc(e.note):'');
-  let h='<div class="di'+(open?' open':'')+'" style="--cc:var(--c-'+e.type+')"><button class="di-h" data-act="exp" data-id="'+e.id+'" aria-expanded="'+open+'">'+icon(e.type)+'<span class="di-t"><b>'+e.type+'</b><small>'+sub+'</small></span><span class="di-c" aria-hidden="true">&rsaquo;</span></button>';
+  const sub=flowOf(e.type,st.me.slot)+(solo&&e.note?' · '+esc(e.note):'');
+  let h='<div class="di'+(open?' open':'')+'" style="--cc:var(--c-'+e.type+')"><button class="di-h'+(num?' num':'')+'" data-act="exp" data-id="'+e.id+'" aria-expanded="'+open+'">'+(num?'<span class="st-i">'+num+'</span>':'')+icon(e.type)+'<span class="di-t"><b>'+e.type+'</b><small>'+sub+'</small></span><span class="di-c" aria-hidden="true">&rsaquo;</span></button>';
   if(open){
     h+='<div class="di-x"><div class="mg">'+MOMENTS.map(m=>'<button class="chip" data-act="emom" data-id="'+e.id+'" data-k="'+m.k+'" aria-pressed="'+(e.moment===m.k)+'"'+dis+'>'+MIC[m.k]+'<span>'+m.label+'</span></button>').join('')+'</div>'
       +'<div class="di-r"><button class="lk" data-act="emom" data-id="'+e.id+'" data-k=""'+(e.moment?'':' aria-pressed="true"')+dis+'>Non ricordo</button><button class="lk" data-act="edit" data-id="'+e.id+'"'+dis+'>Modifica</button><button class="lk" data-act="del" data-id="'+e.id+'"'+dis+'>Rimuovi</button></div></div>';
   }
   return h+'</div>';
+}
+
+function cameLabel(slot){
+  const mine=st.me.slot===slot;
+  if(slot===1) return mine?'Sei venuto':'Lui è venuto';
+  return mine?'Sei venuta':'Lei è venuta';
+}
+
+function cameRows(s,cls){
+  const dis=st.offline?' disabled':'';
+  return [[1,s.hasP1,s.came_p1],[2,s.hasP2,s.came_p2]].filter(r=>r[1]).map(([slot,,v])=>{
+    const q=cameLabel(slot)+'?';
+    const b=(val,txt)=>'<button'+(val?'':' class="no"')+' data-act="came" data-key="'+s.key+'" data-w="p'+slot+'" data-v="'+(val?1:0)+'" aria-pressed="'+(v===val)+'"'+dis+'>'+txt+'</button>';
+    return '<div class="'+cls+'"><b>'+q+'</b><span class="yn" role="group" aria-label="'+q+'">'+b(true,'Sì')+b(false,'No')+'</span></div>';
+  }).join('');
+}
+
+function sessionHtml(s){
+  const many=s.items.length>1;
+  const note=many&&s.items[0].note?'<p class="ss-n">'+esc(s.items[0].note)+'</p>':'';
+  return '<div class="ss">'+(many?'<div class="ss-h">Sessione · '+s.items.length+' atti</div>':'')+s.items.map((e,i)=>evItem(e,many?i+1:0,!many)).join('')+note+cameRows(s,'cm')+'</div>';
 }
 
 function detail(){
@@ -283,10 +305,10 @@ function detail(){
   let h='<div class="sh-hd"><div class="sh-tt">'+dateTitle(iso)+'<small>'+sub+'</small></div><button class="sh-x" data-act="close" aria-label="Chiudi">×</button></div><div class="sh-bd">';
   MOMENTS.forEach(m=>{
     const li=list.filter(e=>e.moment===m.k);
-    h+='<div class="fb'+(li.length?'':' empty')+'"><div class="fh"><span class="th">'+MIC[m.k]+'</span><b>'+m.label+'</b><small>'+m.range+'</small><span class="sp"></span>'+(li.length?'<span class="ct">'+li.length+'</span>':'')+'<button class="fp" data-act="addin" data-v="'+m.k+'" aria-label="Aggiungi in '+m.label.toLowerCase()+'"'+lock+'>+</button></div>'+li.map(evItem).join('')+'</div>';
+    h+='<div class="fb'+(li.length?'':' empty')+'"><div class="fh"><span class="th">'+MIC[m.k]+'</span><b>'+m.label+'</b><small>'+m.range+'</small><span class="sp"></span>'+(li.length?'<span class="ct">'+li.length+'</span>':'')+'<button class="fp" data-act="addin" data-v="'+m.k+'" aria-label="Aggiungi in '+m.label.toLowerCase()+'"'+lock+'>+</button></div>'+groupSessions(li).map(sessionHtml).join('')+'</div>';
   });
   const nd=list.filter(e=>!e.moment);
-  if(nd.length) h+='<div class="fb"><div class="fh"><span class="th">'+MIC.nd+'</span><b>Senza momento</b><span class="sp"></span><span class="ct">'+nd.length+'</span></div>'+nd.map(evItem).join('')+'</div>';
+  if(nd.length) h+='<div class="fb"><div class="fh"><span class="th">'+MIC.nd+'</span><b>Senza momento</b><span class="sp"></span><span class="ct">'+nd.length+'</span></div>'+groupSessions(nd).map(sessionHtml).join('')+'</div>';
   return h+'</div><div class="sh-ft"><button class="cta" data-act="goadd"'+lock+'>+ Aggiungi</button></div>';
 }
 
@@ -294,7 +316,7 @@ function addPanel(){
   const iso=st.addDate;
   const past=iso!==todayIso;
   const editing=st.editId?findEvent(st.editId):null;
-  const total=editing?1:TYPES.reduce((n,t)=>n+st.counts[t],0);
+  const total=editing?1:st.steps.length;
   const changed=!editing||iso!==editing.event_date||(st.addMom==='nd'?null:st.addMom)!==(editing.moment||null)||st.note.trim()!==(editing.note||'');
   const ok=total>0&&changed&&st.addMom!==null&&iso<=todayIso&&!st.busy&&!st.offline;
   const auto=!editing&&!past&&!st.addTouched&&st.addMom===st.addAuto;
@@ -305,16 +327,49 @@ function addPanel(){
     return '<button data-act="date" data-v="'+d+'" aria-pressed="'+(d===iso)+'"><span>'+GIORNI[new Date(y,m-1,n).getDay()].slice(0,3)+'</span><b>'+n+'</b></button>';
   }).join('')+'</div>';
   h+='<label class="mnd more">Altro giorno<input type="date" class="dpk" data-act="datepick" max="'+todayIso+'" value="'+iso+'" aria-label="Scegli un altro giorno"></label>';
-  h+=editing?'<div class="ar-list"><div class="ar on" style="--cc:var(--c-'+editing.type+')">'+icon(editing.type)+'<span class="ar-n">'+editing.type+'<small>'+flowOf(editing.type,st.me.slot)+'</small></span></div></div>':'<div class="ar-list">'+TYPES.map(t=>{
-    const n=st.counts[t];
-    return '<div class="ar'+(n?' on':'')+'" style="--cc:var(--c-'+t+')">'+icon(t)+'<span class="ar-n">'+t+'<small>'+flowOf(t,st.me.slot)+'</small></span><button class="ar-b" data-act="dec" data-v="'+t+'" aria-label="Una volta in meno: '+t+'"'+(n?'':' disabled')+'>-</button><b class="ar-c">'+n+'</b><button class="ar-b p" data-act="inc" data-v="'+t+'" aria-label="Una volta in più: '+t+'">+</button></div>';
-  }).join('')+'</div>';
+  if(editing){
+    const n=sessionRows(editing.session_id||editing.id).length;
+    h+='<div class="ar-list"><div class="ar on" style="--cc:var(--c-'+editing.type+')">'+icon(editing.type)+'<span class="ar-n">'+editing.type+'<small>'+flowOf(editing.type,st.me.slot)+'</small></span></div></div>';
+    if(n>1) h+='<p class="hint-s">Giorno, fascia e nota valgono per tutta la sessione ('+n+' atti)</p>';
+  }else{
+    h+='<div class="sh-lab">Tocca nell&rsquo;ordine in cui è successo</div><div class="pick">'+TYPES.map(t=>'<button style="--cc:var(--c-'+t+')" data-act="inc" data-v="'+t+'">'+icon(t)+'<span>'+t+'</span></button>').join('')+'</div>';
+    h+='<div class="sh-lab">La sessione</div>'+(st.steps.length?'<ol class="steps">'+st.steps.map((t,i)=>'<li><span class="st-i">'+(i+1)+'</span>'+icon(t)+'<span class="st-n">'+t+'<small>'+flowOf(t,st.me.slot)+'</small></span><button data-act="dec" data-v="'+i+'" aria-label="Togli '+t+'">×</button></li>').join('')+'</ol>':'<p class="void">Ancora niente: tocca un atto qui sopra</p>');
+  }
   h+='<div class="sh-lab">Quando</div><div class="hint'+(st.addMom===null?' warn':'')+'" role="status">'+hint+'</div>';
   h+='<div class="mseg" role="group" aria-label="Fascia">'+MOMENTS.map(m=>'<button data-act="mom" data-v="'+m.k+'" aria-pressed="'+(st.addMom===m.k)+'">'+MIC[m.k]+m.label+'<small>'+m.range+'</small></button>').join('')+'</div>';
   h+='<button class="mnd" data-act="mom" data-v="nd" aria-pressed="'+(st.addMom==='nd')+'">Non ricordo</button>';
   h+='<div class="sh-lab">Nota (facoltativa)</div><input class="note" type="text" maxlength="80" placeholder="una riga, se vuoi" value="'+esc(st.note)+'" data-act="note" aria-label="Nota">';
   const label=st.busy?'Salvataggio':editing?(st.addMom===null?'Scegli la fascia':changed?'Salva modifica':'Nessuna modifica'):!total?'Scegli un atto':st.addMom===null?'Scegli la fascia':'Salva &middot; '+total;
   return h+'</div><div class="sh-ft"><button class="cta ghost" data-act="cancel">Annulla</button><button class="cta" data-act="save"'+(ok?'':' disabled')+'>'+label+'</button></div>';
+}
+
+function sessionRows(key){
+  const map=new Map();
+  [st.ask&&st.ask.rows,st.all,st.events].forEach(a=>{if(a) a.forEach(e=>{if((e.session_id||e.id)===key) map.set(e.id,e);});});
+  return [...map.values()];
+}
+
+function askPanel(){
+  const list=sessionRows(st.ask.key);
+  let h='<div class="sh-hd"><div class="sh-tt">Com&rsquo;è andata?<small>Salvato · puoi anche saltare</small></div><button class="sh-x" data-act="ask-close" aria-label="Chiudi">×</button></div><div class="sh-bd">';
+  if(list.length) h+=cameRows(groupSessions(list)[0],'ask');
+  return h+'</div><div class="sh-ft"><button class="cta ghost" data-act="ask-close">Salta</button><button class="cta" data-act="ask-close">Fatto</button></div>';
+}
+
+function cameCards(events){
+  const r=cameStats(events);
+  const big=c=>'<span class="big">'+c.yes+'<small>'+(c.total===1?'sessione':'sessioni')+' su '+c.total+'</small></span>';
+  if(!r.p1.total&&!r.p2.total) return '<div class="s-card"><div class="lab">'+cameLabel(1)+'</div><p class="empty">Rispondi Sì o No dopo aver salvato e qui compare il conto.</p></div>';
+  let h='';
+  if(r.p1.total){
+    h+='<div class="s-card"><div class="lab">'+cameLabel(1)+'</div>'+big(r.p1)+'</div>';
+    h+='<div class="s-card"><div class="lab">Quando c&rsquo;è <span class="sub">sessioni con quell&rsquo;atto</span></div>'+HIS_ACTS.filter(t=>r.byType[t].total).map(t=>{
+      const c=r.byType[t];
+      return '<div class="cr" style="--cc:var(--c-'+t+')">'+icon(t)+'<b>'+t+'</b><span class="v">'+c.yes+'<small>su '+c.total+'</small></span><span class="track"><i style="width:'+Math.round(c.yes/c.total*100)+'%"></i></span></div>';
+    }).join('')+'</div>';
+  }
+  if(r.p2.total) h+='<div class="s-card"><div class="lab">'+cameLabel(2)+'</div>'+big(r.p2)+'</div>';
+  return h;
 }
 
 const SET_ICO={
@@ -604,6 +659,7 @@ function monthView(list){
   h+='<div class="s-card"><div class="s-kp"><div><b>'+cur.total+'</b><small>atti '+dl(cur.total,prev?prev.total:null)+'</small></div><div><b>'+cur.activeDays+'</b><small>giorni attivi '+dl(cur.activeDays,prev?prev.activeDays:null)+'</small></div><div><b>'+per+'</b><small>per giorno attivo</small></div></div></div>';
   h+=recentMap();
   h+=splitCard('Tipi',cur.counts);
+  h+=cameCards(st.all.filter(e=>monthKey(e.event_date)===sel));
   h+='<div class="s-card"><div class="lab">Giorni</div>'+dayCells(cur.y,cur.m,st.statsDay)+'</div>';
   const bal=balHtml(cur.counts);
   if(bal) h+='<div class="s-card"><div class="lab">Bilancio del mese</div>'+bal+'</div>';
@@ -627,6 +683,7 @@ function allView(list){
   h+='<div class="s-card"><div class="lab">Mappa dei giorni</div>'+heatHtml()+'</div>';
   h+='<div class="s-card"><div class="lab">Mese per mese <span class="sub">tocca una colonna</span></div>'+monthBars(list,keys,sel)+'<div class="s-day s-go"><span><b>'+MESI[cur.m]+'</b> · '+cur.total+' atti in '+cur.activeDays+(cur.activeDays===1?' giorno':' giorni')+'</span><button class="link" data-act="sgo" data-v="'+sel+'">Apri</button></div></div>';
   h+=splitCard('Totali',tot.counts);
+  h+=cameCards(st.all);
   const bal=balHtml(tot.counts);
   if(bal) h+='<div class="s-card"><div class="lab">Bilancio da sempre</div>'+bal+'</div>';
   h+=momentHtml(momentCounts(st.all,null));
@@ -912,7 +969,7 @@ async function refreshQuiet(){
 function tabs(){
   const cur=st.page==='settings'?'settings':st.page==='stats'?'stats':st.page==='ideas'?'ideas':st.page==='search'?'':'cal';
   const b=(id,act,svg,label,dot)=>'<button class="tab" data-act="'+act+'" aria-current="'+(cur===id)+'">'+svg+(dot?'<i class="dot"></i>':'')+'<span>'+label+'</span></button>';
-  const open=st.menu||st.sheet==='add'||st.sheet==='idea';
+  const open=st.menu||st.sheet==='add'||st.sheet==='ask'||st.sheet==='idea';
   const plus='<button class="plus'+(open?' x':'')+'" data-act="plus" aria-expanded="'+st.menu+'" aria-label="'+(st.menu?'Chiudi il menu':open?'Chiudi':'Aggiungi')+'"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>';
   return '<nav class="tabs tacca" aria-label="Sezioni">'+b('cal','tab-cal',CAL,'Calendario',false)+b('ideas','ideas',BULB,'Idee',false)+plus+b('stats','stats',BARS,'Statistiche',recapPending())+b('settings','settings',GEAR,'Impostazioni',false)+'</nav>';
 }
@@ -1194,7 +1251,7 @@ function renderApp(){
   const tb=phone.querySelector(':scope > .tabs');
   if(tb) phone.style.setProperty('--tabh',tb.offsetHeight+'px');
   root.querySelectorAll('.cell.sel').forEach(c=>c.classList.remove('sel'));
-  const open=(page==='cal'&&(st.sheet==='day'||st.sheet==='add')&&st.sel)||(st.sheet==='idea'&&!!st.idea);
+  const open=(page==='cal'&&(st.sheet==='day'||st.sheet==='add'||st.sheet==='ask')&&st.sel)||(st.sheet==='idea'&&!!st.idea);
   if(page!=='stats') st.story=null;
   syncStory(phone,main);
   if(st.focusQa){
@@ -1209,7 +1266,7 @@ function renderApp(){
       phone.insertAdjacentHTML('beforeend','<div class="sheet"></div>');
       sheet=phone.lastElementChild;
     }
-    const h=st.sheet==='idea'?ideaPanel():st.sheet==='add'?addPanel():detail();
+    const h=st.sheet==='idea'?ideaPanel():st.sheet==='add'?addPanel():st.sheet==='ask'&&st.ask?askPanel():detail();
     if(sheet._h!==h){
       const same=sheet._k===st.sheet;
       const act=document.activeElement;
@@ -1462,7 +1519,7 @@ function autoMom(){
 
 function startAdd(iso,mom){
   autoMom();
-  TYPES.forEach(ty=>{st.counts[ty]=0});
+  st.steps=[];st.ask=null;
   st.note='';st.error='';st.open=null;st.editId=null;
   st.sheet='add';st.addDate=iso;
   st.addTouched=!!mom;
@@ -1479,13 +1536,16 @@ function startEdit(ev){
 }
 
 async function applyEdit(id,patch){
-  const saved=await api.updateEvent(id,patch);
-  patchEvent(id,saved);
+  const ev=findEvent(id);
+  if(!ev) throw new Error('Modifica non riuscita: evento non trovato');
+  const rows=await api.updateEvents(sessionRows(ev.session_id||ev.id).map(e=>e.id),patch);
+  rows.forEach(r=>patchEvent(r.id,r));
   persist();
-  st.sel=saved.event_date;st.sheet='day';st.open=null;st.editId=null;
+  const date=rows[0].event_date;
+  st.sel=date;st.sheet='day';st.open=null;st.editId=null;
   const {from,to}=monthRange(st.y,st.m);
-  if(saved.event_date<from||saved.event_date>=to){
-    const [yy,mm]=saved.event_date.split('-').map(Number);
+  if(date<from||date>=to){
+    const [yy,mm]=date.split('-').map(Number);
     st.y=yy;st.m=mm-1;
     loadAll();
   }
@@ -1502,7 +1562,7 @@ async function exportBackup(){
     await loadStats();
     if(!st.all) throw new Error(st.allErr||'Dati non ancora caricati');
   }
-  const data={app:'ManiC',exportedAt:new Date().toISOString(),togetherSince:since(),members:st.members.map(m=>({slot:m.slot,name:m.display_name})),events:st.all.slice().sort((a,b)=>a.event_date<b.event_date?-1:a.event_date>b.event_date?1:0).map(e=>({date:e.event_date,type:e.type,who:e.who,moment:e.moment||null,note:e.note||''}))};
+  const data={app:'ManiC',exportedAt:new Date().toISOString(),togetherSince:since(),members:st.members.map(m=>({slot:m.slot,name:m.display_name})),events:st.all.slice().sort((a,b)=>a.event_date<b.event_date?-1:a.event_date>b.event_date?1:0).map(e=>({date:e.event_date,type:e.type,who:e.who,moment:e.moment||null,note:e.note||'',session:e.session_id||null,order:e.seq??null,camePartner1:e.came_p1??null,camePartner2:e.came_p2??null}))};
   const name='manic-backup-'+todayIso+'.json';
   const file=new File([JSON.stringify(data,null,2)],name,{type:'application/json'});
   if(navigator.canShare&&navigator.canShare({files:[file]})){
@@ -1568,7 +1628,7 @@ async function handle(act,t){
     loadAll();
   }
   else if(act==='plus'){
-    if(st.sheet==='add'){st.sheet='day';st.open=null;st.error='';}
+    if(st.sheet==='add'||st.sheet==='ask'){st.sheet='day';st.open=null;st.ask=null;st.error='';}
     else if(st.sheet==='idea'){st.sheet=null;st.idea=null;st.error='';}
     else st.menu=!st.menu;
   }
@@ -1671,8 +1731,9 @@ async function handle(act,t){
     if(ev) startEdit(ev);
   }
   else if(act==='exp'){st.open=st.open===t.dataset.id?null:t.dataset.id;}
-  else if(act==='inc'){if(st.counts[t.dataset.v]<20) st.counts[t.dataset.v]++;}
-  else if(act==='dec'){if(st.counts[t.dataset.v]>0) st.counts[t.dataset.v]--;}
+  else if(act==='inc'){if(st.steps.length<20) st.steps.push(t.dataset.v);}
+  else if(act==='dec'){st.steps.splice(Number(t.dataset.v),1);}
+  else if(act==='ask-close'){st.sheet='day';st.open=null;st.ask=null;}
   else if(act==='date'){
     st.addDate=t.dataset.v;
     if(!st.addTouched){autoMom();st.addMom=st.addDate===todayIso?st.addAuto:null;}
@@ -1681,7 +1742,7 @@ async function handle(act,t){
     st.addTouched=true;
     st.addMom=st.addMom===t.dataset.v?null:t.dataset.v;
   }
-  else if(st.offline&&(act==='idea-save'||act==='qi-add'||act==='idea-done'||act==='idea-del'||act==='save'||act==='del'||act==='save-name'||act==='save-since'||act==='save-pw'||act==='emom'||act==='undo')){
+  else if(st.offline&&(act==='idea-save'||act==='qi-add'||act==='idea-done'||act==='idea-del'||act==='save'||act==='del'||act==='save-name'||act==='save-since'||act==='save-pw'||act==='emom'||act==='came'||act==='undo')){
     showError(new Error(OFFLINE_MSG));
     return;
   }
@@ -1695,17 +1756,17 @@ async function handle(act,t){
     toast('Modificato',{revert:before});
   }
   else if(act==='save'){
-    const list=[];
-    TYPES.forEach(ty=>{for(let i=0;i<st.counts[ty];i++) list.push(ty)});
+    const list=st.steps.slice();
     if(!list.length||st.addMom===null||st.addDate>todayIso) return;
     const date=st.addDate;
     const mom=st.addMom==='nd'?null:st.addMom;
     const note=st.note.trim();
     st.busy=true;render();
-    const saved=await api.addEvents(list.map(ty=>({couple_id:st.me.couple_id,event_date:date,type:ty,who:whoOf(ty),note,moment:mom})));
+    const session=crypto.randomUUID();
+    const saved=await api.addEvents(list.map((ty,i)=>({couple_id:st.me.couple_id,event_date:date,type:ty,who:whoOf(ty),note,moment:mom,session_id:session,seq:i})));
     if(st.all) st.all.push(...saved);
     persist();
-    st.sel=date;st.sheet='day';st.open=null;st.busy=false;
+    st.sel=date;st.ask={key:session,rows:saved};st.sheet='ask';st.open=null;st.busy=false;
     const {from,to}=monthRange(st.y,st.m);
     if(date>=from&&date<to) st.events.push(...saved);
     else{
@@ -1713,8 +1774,20 @@ async function handle(act,t){
       st.y=yy;st.m=mm-1;
       loadAll();
     }
-    const when=date===todayIso?'oggi':date===addDays(todayIso,-1)?'ieri':Number(date.slice(8))+' '+MESI[Number(date.slice(5,7))-1].toLowerCase();
-    toast((list.length===1?'Salvato':list.length+' salvati')+' · '+when+(mom?', '+momLabel(mom).toLowerCase():''));
+  }
+  else if(act==='came'){
+    const key=t.dataset.key;
+    const rows=sessionRows(key);
+    if(!rows.length) return;
+    const field='came_'+t.dataset.w;
+    const val=t.dataset.v==='1';
+    const next=(rows[0][field]??null)===val?null:val;
+    const saved=await api.updateEvents(rows.map(e=>e.id),{[field]:next});
+    saved.forEach(r=>{
+      patchEvent(r.id,r);
+      if(st.ask) st.ask.rows.forEach(e=>{if(e.id===r.id) Object.assign(e,r);});
+    });
+    persist();
   }
   else if(act==='ideas'){
     if(!st.me) return;
@@ -1803,8 +1876,8 @@ async function handle(act,t){
     const k=t.dataset.k||null;
     const ev=findEvent(id);
     if(!ev||(ev.moment||null)===k) return;
-    await api.setMoment(id,k);
-    patchEvent(id,{moment:k});
+    const rows=await api.updateEvents(sessionRows(ev.session_id||ev.id).map(e=>e.id),{moment:k});
+    rows.forEach(r=>patchEvent(r.id,r));
     persist();
     st.open=null;
     toast(k?'Spostato in '+momLabel(k).toLowerCase():'Spostato in senza momento');
@@ -1827,7 +1900,7 @@ async function handle(act,t){
       await applyEdit(r.id,{event_date:r.event_date,moment:r.moment,note:r.note});
       toast('Modifica annullata');
     }else{
-      const [back]=await api.addEvents([{couple_id:ev.couple_id,event_date:ev.event_date,type:ev.type,who:ev.who,note:ev.note,moment:ev.moment||null}]);
+      const [back]=await api.addEvents([{couple_id:ev.couple_id,event_date:ev.event_date,type:ev.type,who:ev.who,note:ev.note,moment:ev.moment||null,session_id:ev.session_id||null,seq:ev.seq??null,came_p1:ev.came_p1??null,came_p2:ev.came_p2??null}]);
       const {from,to}=monthRange(st.y,st.m);
       if(back.event_date>=from&&back.event_date<to) st.events.push(back);
       if(st.all) st.all.push(back);
@@ -1890,7 +1963,7 @@ async function handle(act,t){
 root.addEventListener('click',async e=>{
   if(st.screen==='app'&&st.sheet&&!e.target.closest('.sheet')&&!e.target.closest('[data-act="close"]')&&!e.target.closest('.upd')&&!e.target.closest('.tabs')&&!e.target.closest('.am')&&!e.target.closest('.amb')&&!e.target.closest('.toast')){
     e.preventDefault();e.stopPropagation();
-    st.sheet=st.sheet==='add'?'day':null;st.open=null;render();return;
+    st.sheet=st.sheet==='add'||st.sheet==='ask'?'day':null;st.open=null;render();return;
   }
   const t=e.target.closest('[data-act]');
   if(!t||['note','datepick','q','qi','it-t','it-n','it-d','it-emo'].includes(t.dataset.act)) return;
@@ -1982,7 +2055,7 @@ root.addEventListener('touchend',async e=>{
   touch=null;
   let act=null;
   if(t0.sheet){
-    if(dy>CLOSE_DRAG&&dy>Math.abs(dx)*1.5&&t0.top===0) act=st.sheet==='add'?'cancel':'close';
+    if(dy>CLOSE_DRAG&&dy>Math.abs(dx)*1.5&&t0.top===0) act=st.sheet==='add'?'cancel':st.sheet==='ask'?'ask-close':'close';
     else if(t0.drag==='sheet') springBack(root.querySelector('.sheet:not(.closing)'));
   }else if(st.page&&!st.sheet&&!st.story&&dx>SWIPE&&dx>Math.abs(dy)*1.5) act=backAct();
   else if(!st.page&&!st.sheet&&!st.menu&&Math.abs(dx)>SWIPE&&Math.abs(dx)>Math.abs(dy)*1.5) act=dx>0?'prev':'next';

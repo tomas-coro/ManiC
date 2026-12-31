@@ -40,8 +40,10 @@ export async function loadMembers(){
   return data;
 }
 
+const EVENT_COLS='id,couple_id,event_date,type,who,note,moment,session_id,seq,came_p1,came_p2';
+
 export async function loadEvents(from,to){
-  const {data,error}=await sb.from('events').select('id,couple_id,event_date,type,who,note,moment').gte('event_date',from).lt('event_date',to).order('created_at');
+  const {data,error}=await sb.from('events').select(EVENT_COLS).gte('event_date',from).lt('event_date',to).order('created_at');
   fail(error,'Impossibile caricare gli eventi');
   return data;
 }
@@ -50,7 +52,7 @@ export async function loadAllEvents(){
   const page=1000;
   const all=[];
   for(let from=0;;from+=page){
-    const {data,error}=await sb.from('events').select('id,couple_id,event_date,type,who,note,moment').order('event_date').order('id').range(from,from+page-1);
+    const {data,error}=await sb.from('events').select(EVENT_COLS).order('event_date').order('id').range(from,from+page-1);
     fail(error,'Impossibile caricare le statistiche');
     all.push(...data);
     if(data.length<page) return all;
@@ -58,22 +60,16 @@ export async function loadAllEvents(){
 }
 
 export async function addEvents(rows){
-  const {data,error}=await sb.from('events').insert(rows).select('id,couple_id,event_date,type,who,note,moment');
+  const {data,error}=await sb.from('events').insert(rows).select(EVENT_COLS);
   fail(error,'Salvataggio non riuscito');
   return data;
 }
 
-export async function setMoment(id,moment){
-  const {data,error}=await sb.from('events').update({moment}).eq('id',id).select('id');
-  fail(error,'Fascia non salvata');
-  if(!data.length) throw new Error('Fascia non salvata: evento non trovato');
-}
-
-export async function updateEvent(id,patch){
-  const {data,error}=await sb.from('events').update(patch).eq('id',id).select('id,couple_id,event_date,type,who,note,moment');
+export async function updateEvents(ids,patch){
+  const {data,error}=await sb.from('events').update(patch).in('id',ids).select(EVENT_COLS);
   fail(error,'Modifica non riuscita');
-  if(!data.length) throw new Error('Modifica non riuscita: evento non trovato');
-  return data[0];
+  if(data.length!==ids.length) throw new Error('Modifica non riuscita: evento non trovato');
+  return data;
 }
 
 export async function removeEvent(id){

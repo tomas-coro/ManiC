@@ -476,3 +476,41 @@ export function ideasRecap(ideas,key){
   const done=made.filter(i=>i.done_on&&i.done_on>=b.from&&i.done_on<=b.to).sort((a,c)=>a.done_on<c.done_on?1:a.done_on>c.done_on?-1:0);
   return {total:made.length,done,left:made.length-doneBy.length,before:doneBy.length-done.length};
 }
+
+export const HIS_ACTS=['sesso','pompino','anale','spagnola'];
+export const HER_ACTS=['leccata','ditalini'];
+
+export function groupSessions(events){
+  const map=new Map();
+  events.forEach(e=>{
+    const key=e.session_id||e.id;
+    if(!map.has(key)) map.set(key,[]);
+    map.get(key).push(e);
+  });
+  return [...map].map(([key,list])=>{
+    const items=list.slice().sort((a,b)=>(a.seq||0)-(b.seq||0));
+    return {
+      key,
+      items,
+      hasP1:items.some(e=>HIS_ACTS.includes(e.type)),
+      hasP2:items.some(e=>HER_ACTS.includes(e.type)),
+      came_p1:items[0].came_p1??null,
+      came_p2:items[0].came_p2??null
+    };
+  });
+}
+
+export function cameStats(events){
+  const zero=()=>({yes:0,total:0});
+  const out={p1:zero(),p2:zero(),byType:{}};
+  HIS_ACTS.forEach(t=>{out.byType[t]=zero()});
+  const add=(c,yes)=>{c.total++;if(yes) c.yes++;};
+  groupSessions(events).forEach(s=>{
+    if(s.hasP1&&s.came_p1!==null){
+      add(out.p1,s.came_p1);
+      HIS_ACTS.forEach(t=>{if(s.items.some(e=>e.type===t)) add(out.byType[t],s.came_p1);});
+    }
+    if(s.hasP2&&s.came_p2!==null) add(out.p2,s.came_p2);
+  });
+  return out;
+}

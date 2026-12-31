@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {TYPES,pad,isoDate,flowOf,balance,monthKey,monthsStats,prevMonthKey,deltas,prevOf,daysTogether,togetherLabel,monthGrid,monthRange,typesOnDay,countsOnDay,monthStats,daysSince,agoLabel,whoLabel,whoFromChoice,MOMENTS,fasciaOf,whoOf,heatMap,weekdayCounts,records,momentCounts,searchNotes,searchIdeas,IDEA_CATS,IDEA_EMOJI,splitIdeas,lastEmoji,ideaFolders,pipFill,cleanFolderPrefs,folderOrder,reorderCats,arrangeFolders} from './logic.js';
+import {TYPES,pad,isoDate,flowOf,balance,monthKey,monthsStats,prevMonthKey,deltas,prevOf,daysTogether,togetherLabel,monthGrid,monthRange,typesOnDay,countsOnDay,monthStats,daysSince,agoLabel,whoLabel,whoFromChoice,MOMENTS,fasciaOf,whoOf,heatMap,weekdayCounts,records,momentCounts,searchNotes,searchIdeas,IDEA_CATS,IDEA_EMOJI,splitIdeas,lastEmoji,ideaFolders,pipFill,cleanFolderPrefs,folderOrder,reorderCats,arrangeFolders,groupSessions,cameStats} from './logic.js';
 
 test('pad aggiunge lo zero',()=>{
   assert.equal(pad(3),'03');
@@ -505,4 +505,43 @@ test('arrangeFolders nasconde le scelte e rispetta l\'ordine, anche con Altro in
   const folders=ideaFolders([{id:1,cats:['Altro'],done_on:null,created_at:'2026-11-01'}]);
   const r=arrangeFolders(folders,{order:['Altro','Kink'],hidden:['Luoghi']});
   assert.deepEqual(r.map(f=>f.cat),['Altro','Kink','Atti','Posizioni','Fantasie','Esperienze']);
+});
+
+const S=(id,type,x={})=>({id,type,event_date:'2026-12-31',session_id:'a',seq:0,came_p1:null,came_p2:null,...x});
+
+test('groupSessions unisce gli atti della stessa sessione in ordine di seq',()=>{
+  const g=groupSessions([S('2','sesso',{seq:1}),S('1','pompino',{seq:0}),S('3','anale',{seq:2})]);
+  assert.equal(g.length,1);
+  assert.deepEqual(g[0].items.map(e=>e.type),['pompino','sesso','anale']);
+  assert.equal(g[0].key,'a');
+});
+
+test('groupSessions lascia da soli gli eventi vecchi senza sessione',()=>{
+  const g=groupSessions([S('1','sesso',{session_id:null}),S('2','sesso',{session_id:null})]);
+  assert.deepEqual(g.map(s=>s.key),['1','2']);
+});
+
+test('groupSessions chiede di lui e di lei solo per gli atti giusti',()=>{
+  assert.deepEqual(groupSessions([S('1','anale')]).map(s=>[s.hasP1,s.hasP2]),[[true,false]]);
+  assert.deepEqual(groupSessions([S('1','ditalini')]).map(s=>[s.hasP1,s.hasP2]),[[false,true]]);
+});
+
+test('cameStats conta una volta per sessione e salta quelle senza risposta',()=>{
+  const r=cameStats([
+    S('1','sesso',{came_p1:true}),S('2','anale',{seq:1,came_p1:true}),S('3','sesso',{seq:2,came_p1:true}),
+    S('4','sesso',{session_id:'b',came_p1:false}),
+    S('5','pompino',{session_id:'c'})
+  ]);
+  assert.deepEqual(r.p1,{yes:1,total:2});
+  assert.deepEqual(r.byType.sesso,{yes:1,total:2});
+  assert.deepEqual(r.byType.anale,{yes:1,total:1});
+  assert.deepEqual(r.byType.pompino,{yes:0,total:0});
+  assert.deepEqual(r.p2,{yes:0,total:0});
+});
+
+test('cameStats ignora la risposta se la sessione non ha più atti adatti',()=>{
+  assert.deepEqual(cameStats([S('1','leccata',{came_p1:true,came_p2:true})]),{
+    p1:{yes:0,total:0},p2:{yes:1,total:1},
+    byType:{sesso:{yes:0,total:0},pompino:{yes:0,total:0},anale:{yes:0,total:0},spagnola:{yes:0,total:0}}
+  });
 });
