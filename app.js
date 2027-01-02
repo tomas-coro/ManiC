@@ -1,7 +1,8 @@
-import {periodRecap,recapPeriods,dueRecaps,ideasRecap,TYPES,MESI,GIORNI,DOW,isoDate,monthGrid,monthRange,typesOnDay,countsOnDay,monthStats,daysSince,agoLabel,flowOf,MOMENTS,fasciaOf,whoOf,TOGETHER_SINCE,balance,monthKey,monthsStats,prevMonthKey,prevOf,daysTogether,togetherLabel,heatMap,weekdayCounts,records,momentCounts,searchNotes,IDEA_CATS,IDEA_EMOJI,splitIdeas,lastEmoji,ideaFolders,pipFill,cleanFolderPrefs,folderOrder,reorderCats,arrangeFolders,searchIdeas,groupSessions,cameStats,HIS_ACTS} from './logic.js';
+import {periodRecap,recapPeriods,dueRecaps,ideasRecap,TYPES,MESI,GIORNI,DOW,isoDate,monthGrid,monthRange,typesOnDay,countsOnDay,monthStats,daysSince,agoLabel,flowOf,MOMENTS,fasciaOf,whoOf,TOGETHER_SINCE,balance,monthKey,monthsStats,prevMonthKey,prevOf,daysTogether,togetherLabel,heatMap,weekdayCounts,records,momentCounts,searchNotes,IDEA_CATS,IDEA_EMOJI,splitIdeas,lastEmoji,ideaFolders,pipFill,cleanFolderPrefs,folderOrder,reorderCats,arrangeFolders,emptyPlace,stepPlaces,removeStep,pickPlace,pickWho,placeFields,searchIdeas,groupSessions,cameStats,HIS_ACTS} from './logic.js';
 import {SPRITE} from './icons.js';
 import {recapCards,recapEntry,recapRows,storyOpen,recapStoryInner} from './recap.js';
 import * as api from './api.js';
+import {placeLine,placePill,placePicker,placeEditor,placeCard} from './places.js';
 import {fetchSignature,shortVersion} from './update.js';
 import {saveCache,loadCache,clearCache} from './cache.js';
 import {validPin,hasPin,setPin,checkPin,pinLength,lockLeft,failsLeft,recordFail,clearFails} from './pin.js';
@@ -57,6 +58,12 @@ const st={
   sel:null,
   sheet:null,
   steps:[],
+  places:[],
+  placeOpen:null,
+  placeEdit:null,
+  placeBack:null,
+  placeDraft:'',
+  placeStat:null,
   ask:null,
   ideas:null,
   ideasErr:'',
@@ -268,7 +275,7 @@ function evItem(e,num,solo){
   const open=st.open===e.id;
   const dis=st.offline?' disabled':'';
   const sub=flowOf(e.type,st.me.slot)+(solo&&e.note?' · '+esc(e.note):'');
-  let h='<div class="di'+(open?' open':'')+'" style="--cc:var(--c-'+e.type+')"><button class="di-h'+(num?' num':'')+'" data-act="exp" data-id="'+e.id+'" aria-expanded="'+open+'">'+(num?'<span class="st-i">'+num+'</span>':'')+icon(e.type)+'<span class="di-t"><b>'+e.type+'</b><small>'+sub+'</small></span><span class="di-c" aria-hidden="true">&rsaquo;</span></button>';
+  let h='<div class="di'+(open?' open':'')+'" style="--cc:var(--c-'+e.type+')"><button class="di-h'+(num?' num':'')+'" data-act="exp" data-id="'+e.id+'" aria-expanded="'+open+'">'+(num?'<span class="st-i">'+num+'</span>':'')+icon(e.type)+'<span class="di-t"><b>'+e.type+'</b><small>'+sub+'</small></span><span class="di-c" aria-hidden="true">&rsaquo;</span></button>'+placeLine(e,st.places,names());
   if(open){
     h+='<div class="di-x"><div class="mg">'+MOMENTS.map(m=>'<button class="chip" data-act="emom" data-id="'+e.id+'" data-k="'+m.k+'" aria-pressed="'+(e.moment===m.k)+'"'+dis+'>'+MIC[m.k]+'<span>'+m.label+'</span></button>').join('')+'</div>'
       +'<div class="di-r"><button class="lk" data-act="emom" data-id="'+e.id+'" data-k=""'+(e.moment?'':' aria-pressed="true"')+dis+'>Non ricordo</button><button class="lk" data-act="edit" data-id="'+e.id+'"'+dis+'>Modifica</button><button class="lk" data-act="del" data-id="'+e.id+'"'+dis+'>Rimuovi</button></div></div>';
@@ -317,7 +324,7 @@ function addPanel(){
   const past=iso!==todayIso;
   const editing=st.editId?findEvent(st.editId):null;
   const total=editing?1:st.steps.length;
-  const changed=!editing||iso!==editing.event_date||(st.addMom==='nd'?null:st.addMom)!==(editing.moment||null)||st.note.trim()!==(editing.note||'');
+  const changed=!editing||iso!==editing.event_date||(st.addMom==='nd'?null:st.addMom)!==(editing.moment||null)||st.note.trim()!==(editing.note||'')||placeChanged(editing);
   const ok=total>0&&changed&&st.addMom!==null&&iso<=todayIso&&!st.busy&&!st.offline;
   const auto=!editing&&!past&&!st.addTouched&&st.addMom===st.addAuto;
   const hint=auto?'<i></i>Adesso sono le '+st.addClock+': scelta in automatico':st.addMom===null?'Scegli in che fascia è successo':st.addMom==='nd'?'Va in &ldquo;Senza momento&rdquo;':'Fascia scelta da te';
@@ -330,10 +337,11 @@ function addPanel(){
   if(editing){
     const n=sessionRows(editing.session_id||editing.id).length;
     h+='<div class="ar-list"><div class="ar on" style="--cc:var(--c-'+editing.type+')">'+icon(editing.type)+'<span class="ar-n">'+editing.type+'<small>'+flowOf(editing.type,st.me.slot)+'</small></span></div></div>';
-    if(n>1) h+='<p class="hint-s">Giorno, fascia e nota valgono per tutta la sessione ('+n+' atti)</p>';
+    if(n>1) h+='<p class="hint-s">Giorno, fascia e nota valgono per tutta la sessione ('+n+' atti). Il luogo solo per questo.</p>';
+    h+='<div class="sh-lab">Dove (facoltativo)</div><ol class="steps"><li>'+placePicker(st.placeEdit||emptyPlace(),st.places,names(),'edit')+'</li></ol>';
   }else{
     h+='<div class="sh-lab">Tocca nell&rsquo;ordine in cui è successo</div><div class="pick">'+TYPES.map(t=>'<button style="--cc:var(--c-'+t+')" data-act="inc" data-v="'+t+'">'+icon(t)+'<span>'+t+'</span></button>').join('')+'</div>';
-    h+='<div class="sh-lab">La sessione</div>'+(st.steps.length?'<ol class="steps">'+st.steps.map((t,i)=>'<li><span class="st-i">'+(i+1)+'</span>'+icon(t)+'<span class="st-n">'+t+'<small>'+flowOf(t,st.me.slot)+'</small></span><button data-act="dec" data-v="'+i+'" aria-label="Togli '+t+'">×</button></li>').join('')+'</ol>':'<p class="void">Ancora niente: tocca un atto qui sopra</p>');
+    h+='<div class="sh-lab">La sessione</div>'+(st.steps.length?'<ol class="steps">'+stepPlaces(st.steps).map((p,i)=>{const t=st.steps[i].type;return '<li><span class="st-i">'+(i+1)+'</span>'+icon(t)+'<span class="st-n">'+t+'<small>'+flowOf(t,st.me.slot)+'</small></span><button data-act="dec" data-v="'+i+'" aria-label="Togli '+t+'">×</button>'+placePill(p,st.places,names(),i,st.placeOpen===i)+(st.placeOpen===i?placePicker(p,st.places,names(),i):'')+'</li>';}).join('')+'</ol>':'<p class="void">Ancora niente: tocca un atto qui sopra</p>');
   }
   h+='<div class="sh-lab">Quando</div><div class="hint'+(st.addMom===null?' warn':'')+'" role="status">'+hint+'</div>';
   h+='<div class="mseg" role="group" aria-label="Fascia">'+MOMENTS.map(m=>'<button data-act="mom" data-v="'+m.k+'" aria-pressed="'+(st.addMom===m.k)+'">'+MIC[m.k]+m.label+'<small>'+m.range+'</small></button>').join('')+'</div>';
@@ -373,6 +381,7 @@ function cameCards(events){
 }
 
 const SET_ICO={
+  pin:'<svg viewBox="0 0 24 24"><path d="M12 21s-6-5.5-6-11a6 6 0 0 1 12 0c0 5.5-6 11-6 11z"/><circle cx="12" cy="10" r="2.2"/></svg>',
   lock:'<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
   shield:'<svg viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"/></svg>',
   clock:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v4l3 2"/></svg>',
@@ -430,7 +439,7 @@ function settings(){
     ?'<button class="s-r gold" data-act="upd-reload"><span class="s-ico">'+SET_ICO.sync+'</span><span class="s-l">Aggiorna ora</span><span class="s-v">'+esc(st.updMsg||'Nuova versione')+'</span></button>'
     :setRow('check-update',SET_ICO.sync,'Controlla aggiornamenti',esc(st.updMsg));
   return hero
-    +'<div class="s-gl">Profilo</div><div class="s-grp">'+nameRow('me','Il tuo nome',n[mySlot],mySlot)+nameRow('other','Il suo nome',other?other.display_name:'',mySlot===1?2:1)+sinceRow()+'</div>'
+    +'<div class="s-gl">Profilo</div><div class="s-grp">'+nameRow('me','Il tuo nome',n[mySlot],mySlot)+nameRow('other','Il suo nome',other?other.display_name:'',mySlot===1?2:1)+sinceRow()+setRow('pl-manage',SET_ICO.pin,'I vostri luoghi',String(st.places.filter(p=>!p.archived).length))+'</div>'
     +'<div class="s-gl">Sicurezza</div><div class="s-grp">'+setRow('change-pin',SET_ICO.lock,'Cambia PIN',pinLength(localStorage)?pinLength(localStorage)+' cifre':'')+lockBlock()+coverRow()+pwBlock()+setRow('lock-now',SET_ICO.shield,'Blocca ora','')+'</div>'
     +'<div class="s-gl">Dati</div><div class="s-grp">'+setRow('export',SET_ICO.down,'Esporta backup','File JSON')+'</div>'
     +'<div class="s-gl">App</div><div class="s-grp"><div class="s-r static"><span class="s-ico">'+SET_ICO.clock+'</span><span class="s-l">Versione</span><span class="s-v">'+esc(st.version||'...')+'</span></div>'+upd+'</div>'
@@ -660,6 +669,7 @@ function monthView(list){
   h+=recentMap();
   h+=splitCard('Tipi',cur.counts);
   h+=cameCards(st.all.filter(e=>monthKey(e.event_date)===sel));
+  h+=placeCard(st.all.filter(e=>monthKey(e.event_date)===sel),st.places,names(),st.placeStat);
   h+='<div class="s-card"><div class="lab">Giorni</div>'+dayCells(cur.y,cur.m,st.statsDay)+'</div>';
   const bal=balHtml(cur.counts);
   if(bal) h+='<div class="s-card"><div class="lab">Bilancio del mese</div>'+bal+'</div>';
@@ -684,6 +694,7 @@ function allView(list){
   h+='<div class="s-card"><div class="lab">Mese per mese <span class="sub">tocca una colonna</span></div>'+monthBars(list,keys,sel)+'<div class="s-day s-go"><span><b>'+MESI[cur.m]+'</b> · '+cur.total+' atti in '+cur.activeDays+(cur.activeDays===1?' giorno':' giorni')+'</span><button class="link" data-act="sgo" data-v="'+sel+'">Apri</button></div></div>';
   h+=splitCard('Totali',tot.counts);
   h+=cameCards(st.all);
+  h+=placeCard(st.all,st.places,names(),st.placeStat);
   const bal=balHtml(tot.counts);
   if(bal) h+='<div class="s-card"><div class="lab">Bilancio da sempre</div>'+bal+'</div>';
   h+=momentHtml(momentCounts(st.all,null));
@@ -956,9 +967,9 @@ async function refreshQuiet(){
   const y=st.y,m=st.m;
   try{
     const {from,to}=monthRange(y,m);
-    const [events,all]=await Promise.all([api.loadEvents(from,to),api.loadAllEvents()]);
+    const [events,all,places]=await Promise.all([api.loadEvents(from,to),api.loadAllEvents(),api.loadPlaces()]);
     if(y!==st.y||m!==st.m||!st.session) return;
-    st.events=events;st.all=all;st.syncAt=Date.now();
+    st.events=events;st.all=all;st.places=places;st.syncAt=Date.now();
     persist();
     if(st.screen==='app') render();
   }catch(e){
@@ -969,7 +980,7 @@ async function refreshQuiet(){
 function tabs(){
   const cur=st.page==='settings'?'settings':st.page==='stats'?'stats':st.page==='ideas'?'ideas':st.page==='search'?'':'cal';
   const b=(id,act,svg,label,dot)=>'<button class="tab" data-act="'+act+'" aria-current="'+(cur===id)+'">'+svg+(dot?'<i class="dot"></i>':'')+'<span>'+label+'</span></button>';
-  const open=st.menu||st.sheet==='add'||st.sheet==='ask'||st.sheet==='idea';
+  const open=st.menu||st.sheet==='places'||st.sheet==='add'||st.sheet==='ask'||st.sheet==='idea';
   const plus='<button class="plus'+(open?' x':'')+'" data-act="plus" aria-expanded="'+st.menu+'" aria-label="'+(st.menu?'Chiudi il menu':open?'Chiudi':'Aggiungi')+'"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>';
   return '<nav class="tabs tacca" aria-label="Sezioni">'+b('cal','tab-cal',CAL,'Calendario',false)+b('ideas','ideas',BULB,'Idee',false)+plus+b('stats','stats',BARS,'Statistiche',recapPending())+b('settings','settings',GEAR,'Impostazioni',false)+'</nav>';
 }
@@ -1231,7 +1242,7 @@ function renderApp(){
     main.scrollTop=0;
     shellPage=page;
   }
-  phone.classList.toggle('locked',!!st.sheet&&page!=='settings');
+  phone.classList.toggle('locked',!!st.sheet&&(page!=='settings'||st.sheet==='places'));
   phone.classList.toggle('still',(page==='cal'&&!!st.loadErr)||(page==='stats'&&!st.all&&!!st.allErr));
   sync(main,page==='stats'?statsParts():page==='ideas'?ideasParts():page==='settings'?settingsParts():page==='search'?searchParts():calParts());
   if(changed) fadeIn(main);
@@ -1251,7 +1262,7 @@ function renderApp(){
   const tb=phone.querySelector(':scope > .tabs');
   if(tb) phone.style.setProperty('--tabh',tb.offsetHeight+'px');
   root.querySelectorAll('.cell.sel').forEach(c=>c.classList.remove('sel'));
-  const open=(page==='cal'&&(st.sheet==='day'||st.sheet==='add'||st.sheet==='ask')&&st.sel)||(st.sheet==='idea'&&!!st.idea);
+  const open=(page==='cal'&&(st.sheet==='day'||st.sheet==='add'||st.sheet==='ask')&&st.sel)||(st.sheet==='idea'&&!!st.idea)||st.sheet==='places';
   if(page!=='stats') st.story=null;
   syncStory(phone,main);
   if(st.focusQa){
@@ -1266,7 +1277,7 @@ function renderApp(){
       phone.insertAdjacentHTML('beforeend','<div class="sheet"></div>');
       sheet=phone.lastElementChild;
     }
-    const h=st.sheet==='idea'?ideaPanel():st.sheet==='add'?addPanel():st.sheet==='ask'&&st.ask?askPanel():detail();
+    const h=st.sheet==='places'?placeEditor(st.places,names(),{disabled:st.offline||st.busy,draft:st.placeDraft}):st.sheet==='idea'?ideaPanel():st.sheet==='add'?addPanel():st.sheet==='ask'&&st.ask?askPanel():detail();
     if(sheet._h!==h){
       const same=sheet._k===st.sheet;
       const act=document.activeElement;
@@ -1329,7 +1340,7 @@ function lastOf(type){
 }
 
 function persist(){
-  if(st.me&&st.all&&st.session) saveCache(localStorage,{uid:st.session.user.id,me:st.me,members:st.members,all:st.all,since:st.since,at:st.syncAt});
+  if(st.me&&st.all&&st.session) saveCache(localStorage,{uid:st.session.user.id,me:st.me,places:st.places,members:st.members,all:st.all,since:st.since,at:st.syncAt});
 }
 
 function goOffline(){
@@ -1367,9 +1378,9 @@ async function loadAll(){
       st.since=await api.loadSince();
     }
     const {from,to}=monthRange(st.y,st.m);
-    const events=await api.loadEvents(from,to);
+    const [events,places]=await Promise.all([api.loadEvents(from,to),api.loadPlaces()]);
     if(gen!==st.gen) return;
-    st.events=events;
+    st.events=events;st.places=places;
     st.offline=false;st.fromCache=false;st.syncAt=Date.now();
   }catch(e){
     console.warn('caricamento dati non riuscito',e);
@@ -1411,7 +1422,7 @@ async function enterApp(){
   st.error='';
   const c=loadCache(localStorage,st.session.user.id);
   if(c){
-    Object.assign(st,{me:c.me,members:c.members,all:c.all,since:c.since||null,syncAt:c.at,fromCache:true});
+    Object.assign(st,{me:c.me,places:c.places||[],members:c.members,all:c.all,since:c.since||null,syncAt:c.at,fromCache:true});
     st.events=monthFromAll();
   }
   render();
@@ -1508,7 +1519,7 @@ async function signOutNow(){
   localStorage.removeItem('manic-pin-len');
   clearFails(localStorage);
   allGen++;
-  Object.assign(st,{screen:'login',session:null,offline:false,fromCache:false,syncAt:null,members:[],me:null,events:[],all:null,allErr:'',allLoading:false,page:null,editName:null,since:null,editSince:false,pwOpen:false,statsView:'mese',statsMo:null,statsDay:null,heatF:null,heatMo:null,recapSeen:null,story:null,sheet:null,pin:'',pinFirst:'',pinBusy:false,forgot:false,error:''});
+  Object.assign(st,{screen:'login',session:null,offline:false,fromCache:false,syncAt:null,places:[],placeStat:null,members:[],me:null,events:[],all:null,allErr:'',allLoading:false,page:null,editName:null,since:null,editSince:false,pwOpen:false,statsView:'mese',statsMo:null,statsDay:null,heatF:null,heatMo:null,recapSeen:null,story:null,sheet:null,pin:'',pinFirst:'',pinBusy:false,forgot:false,error:''});
 }
 
 function autoMom(){
@@ -1519,7 +1530,7 @@ function autoMom(){
 
 function startAdd(iso,mom){
   autoMom();
-  st.steps=[];st.ask=null;
+  st.steps=[];st.ask=null;st.placeOpen=null;st.placeEdit=null;
   st.note='';st.error='';st.open=null;st.editId=null;
   st.sheet='add';st.addDate=iso;
   st.addTouched=!!mom;
@@ -1529,17 +1540,22 @@ function startAdd(iso,mom){
 function startEdit(ev){
   autoMom();
   st.editId=ev.id;
+  st.placeEdit=placeFields(ev);
   st.note=ev.note||'';st.error='';st.open=null;
   st.sheet='add';st.addDate=ev.event_date;
   st.addTouched=true;
   st.addMom=ev.moment||'nd';
 }
 
-async function applyEdit(id,patch){
+const samePlace=(a,b)=>a.place_id===b.place_id&&a.place_who===b.place_who&&a.place_note===b.place_note;
+const placeChanged=ev=>!samePlace(placeFields(st.placeEdit),placeFields(ev));
+
+async function applyEdit(id,patch,place){
   const ev=findEvent(id);
   if(!ev) throw new Error('Modifica non riuscita: evento non trovato');
   const rows=await api.updateEvents(sessionRows(ev.session_id||ev.id).map(e=>e.id),patch);
   rows.forEach(r=>patchEvent(r.id,r));
+  if(place&&!samePlace(place,placeFields(ev))) (await api.updateEvents([id],place)).forEach(r=>patchEvent(r.id,r));
   persist();
   const date=rows[0].event_date;
   st.sel=date;st.sheet='day';st.open=null;st.editId=null;
@@ -1557,12 +1573,22 @@ function patchEvent(id,patch){
 
 const OFFLINE_MSG='Sei offline: serve la rete per modificare';
 
+function closePlaces(){
+  st.sheet=st.placeBack;st.placeBack=null;st.placeDraft='';
+}
+
+async function savePlace(id,patch){
+  const row=await api.updatePlace(id,patch);
+  st.places=st.places.map(p=>p.id===id?row:p);
+  persist();
+}
+
 async function exportBackup(){
   if(!st.all){
     await loadStats();
     if(!st.all) throw new Error(st.allErr||'Dati non ancora caricati');
   }
-  const data={app:'ManiC',exportedAt:new Date().toISOString(),togetherSince:since(),members:st.members.map(m=>({slot:m.slot,name:m.display_name})),events:st.all.slice().sort((a,b)=>a.event_date<b.event_date?-1:a.event_date>b.event_date?1:0).map(e=>({date:e.event_date,type:e.type,who:e.who,moment:e.moment||null,note:e.note||'',session:e.session_id||null,order:e.seq??null,camePartner1:e.came_p1??null,camePartner2:e.came_p2??null}))};
+  const data={app:'ManiC',exportedAt:new Date().toISOString(),togetherSince:since(),places:st.places.map(p=>({id:p.id,name:p.name,owners:p.owners,archived:p.archived})),members:st.members.map(m=>({slot:m.slot,name:m.display_name})),events:st.all.slice().sort((a,b)=>a.event_date<b.event_date?-1:a.event_date>b.event_date?1:0).map(e=>({date:e.event_date,type:e.type,who:e.who,placeId:e.place_id||null,placeWho:e.place_who||null,placeNote:e.place_note||'',moment:e.moment||null,note:e.note||'',session:e.session_id||null,order:e.seq??null,camePartner1:e.came_p1??null,camePartner2:e.came_p2??null}))};
   const name='manic-backup-'+todayIso+'.json';
   const file=new File([JSON.stringify(data,null,2)],name,{type:'application/json'});
   if(navigator.canShare&&navigator.canShare({files:[file]})){
@@ -1628,7 +1654,8 @@ async function handle(act,t){
     loadAll();
   }
   else if(act==='plus'){
-    if(st.sheet==='add'||st.sheet==='ask'){st.sheet='day';st.open=null;st.ask=null;st.error='';}
+    if(st.sheet==='places') closePlaces();
+    else if(st.sheet==='add'||st.sheet==='ask'){st.sheet='day';st.open=null;st.ask=null;st.error='';}
     else if(st.sheet==='idea'){st.sheet=null;st.idea=null;st.error='';}
     else st.menu=!st.menu;
   }
@@ -1731,8 +1758,24 @@ async function handle(act,t){
     if(ev) startEdit(ev);
   }
   else if(act==='exp'){st.open=st.open===t.dataset.id?null:t.dataset.id;}
-  else if(act==='inc'){if(st.steps.length<20) st.steps.push(t.dataset.v);}
-  else if(act==='dec'){st.steps.splice(Number(t.dataset.v),1);}
+  else if(act==='inc'){if(st.steps.length<20) st.steps.push({type:t.dataset.v,place:null});}
+  else if(act==='dec'){st.steps=removeStep(st.steps,Number(t.dataset.v));st.placeOpen=null;}
+  else if(act==='pl-open'){const i=Number(t.dataset.i);st.placeOpen=st.placeOpen===i?null:i;}
+  else if(act==='pl-set'||act==='pl-who'){
+    const key=t.dataset.i;
+    const i=Number(key);
+    const cur=key==='edit'?st.placeEdit||emptyPlace():stepPlaces(st.steps)[i];
+    const place=st.places.find(p=>p.id===t.dataset.v);
+    const next=act==='pl-who'?pickWho(cur,t.dataset.v):place?pickPlace(cur,place):cur;
+    if(key==='edit') st.placeEdit=next;
+    else st.steps[i]={...st.steps[i],place:next};
+  }
+  else if(act==='pl-manage'){
+    st.placeBack=st.sheet;st.sheet='places';st.placeDraft='';
+    if(!st.offline) st.places=await api.loadPlaces();
+  }
+  else if(act==='pl-close'){closePlaces();}
+  else if(act==='pl-stat'){st.placeStat=st.placeStat===t.dataset.v?null:t.dataset.v;}
   else if(act==='ask-close'){st.sheet='day';st.open=null;st.ask=null;}
   else if(act==='date'){
     st.addDate=t.dataset.v;
@@ -1742,28 +1785,29 @@ async function handle(act,t){
     st.addTouched=true;
     st.addMom=st.addMom===t.dataset.v?null:t.dataset.v;
   }
-  else if(st.offline&&(act==='idea-save'||act==='qi-add'||act==='idea-done'||act==='idea-del'||act==='save'||act==='del'||act==='save-name'||act==='save-since'||act==='save-pw'||act==='emom'||act==='came'||act==='undo')){
+  else if(st.offline&&(act==='idea-save'||act==='qi-add'||act==='idea-done'||act==='idea-del'||act==='save'||act==='del'||act==='save-name'||act==='save-since'||act==='save-pw'||act==='emom'||act==='came'||act==='undo'||act==='pl-add'||act==='pl-del'||act==='pl-own')){
     showError(new Error(OFFLINE_MSG));
     return;
   }
   else if(act==='save'&&st.editId){
     const ev=findEvent(st.editId);
     if(!ev||st.addMom===null||st.addDate>todayIso) return;
-    const before={id:ev.id,event_date:ev.event_date,moment:ev.moment||null,note:ev.note||''};
+    const before={id:ev.id,event_date:ev.event_date,moment:ev.moment||null,note:ev.note||'',place:placeFields(ev)};
     st.busy=true;render();
-    await applyEdit(ev.id,{event_date:st.addDate,moment:st.addMom==='nd'?null:st.addMom,note:st.note.trim()});
+    await applyEdit(ev.id,{event_date:st.addDate,moment:st.addMom==='nd'?null:st.addMom,note:st.note.trim()},placeFields(st.placeEdit));
     st.busy=false;
     toast('Modificato',{revert:before});
   }
   else if(act==='save'){
     const list=st.steps.slice();
+    const where=stepPlaces(list);
     if(!list.length||st.addMom===null||st.addDate>todayIso) return;
     const date=st.addDate;
     const mom=st.addMom==='nd'?null:st.addMom;
     const note=st.note.trim();
     st.busy=true;render();
     const session=crypto.randomUUID();
-    const saved=await api.addEvents(list.map((ty,i)=>({couple_id:st.me.couple_id,event_date:date,type:ty,who:whoOf(ty),note,moment:mom,session_id:session,seq:i})));
+    const saved=await api.addEvents(list.map(({type:ty},i)=>({...placeFields(where[i]),couple_id:st.me.couple_id,event_date:date,type:ty,who:whoOf(ty),note,moment:mom,session_id:session,seq:i})));
     if(st.all) st.all.push(...saved);
     persist();
     st.sel=date;st.ask={key:session,rows:saved};st.sheet='ask';st.open=null;st.busy=false;
@@ -1895,18 +1939,38 @@ async function handle(act,t){
     const ev=st.undo;
     if(!ev) return;
     hideToast();
-    if(ev.revert){
+    if(ev.placeId){
+      await savePlace(ev.placeId,{archived:false});
+      toast('Luogo ripristinato');
+    }else if(ev.revert){
       const r=ev.revert;
-      await applyEdit(r.id,{event_date:r.event_date,moment:r.moment,note:r.note});
+      await applyEdit(r.id,{event_date:r.event_date,moment:r.moment,note:r.note},r.place);
       toast('Modifica annullata');
     }else{
-      const [back]=await api.addEvents([{couple_id:ev.couple_id,event_date:ev.event_date,type:ev.type,who:ev.who,note:ev.note,moment:ev.moment||null,session_id:ev.session_id||null,seq:ev.seq??null,came_p1:ev.came_p1??null,came_p2:ev.came_p2??null}]);
+      const [back]=await api.addEvents([{couple_id:ev.couple_id,event_date:ev.event_date,type:ev.type,who:ev.who,note:ev.note,moment:ev.moment||null,session_id:ev.session_id||null,seq:ev.seq??null,came_p1:ev.came_p1??null,came_p2:ev.came_p2??null,...placeFields(ev)}]);
       const {from,to}=monthRange(st.y,st.m);
       if(back.event_date>=from&&back.event_date<to) st.events.push(back);
       if(st.all) st.all.push(back);
       persist();
       toast('Ripristinato');
     }
+  }
+  else if(act==='pl-add'){
+    const name=st.placeDraft.trim();
+    if(!name){showError(new Error('Scrivi il nome del luogo'));return;}
+    const row=await api.addPlace({couple_id:st.me.couple_id,name});
+    st.places.push(row);st.placeDraft='';
+    persist();
+  }
+  else if(act==='pl-del'){
+    await savePlace(t.dataset.v,{archived:true});
+    toast('Luogo tolto',{placeId:t.dataset.v});
+  }
+  else if(act==='pl-own'){
+    const p=st.places.find(x=>x.id===t.dataset.v);
+    if(!p) return;
+    const n=Number(t.dataset.n);
+    await savePlace(p.id,{owners:p.owners.includes(n)?p.owners.filter(x=>x!==n):[...p.owners,n].sort()});
   }
   else if(act==='edit-name'){st.editName=t.dataset.v;st.editSince=false;st.pwOpen=false;}
   else if(act==='edit-since'){st.editSince=true;st.editName=null;st.pwOpen=false;}
@@ -1963,10 +2027,12 @@ async function handle(act,t){
 root.addEventListener('click',async e=>{
   if(st.screen==='app'&&st.sheet&&!e.target.closest('.sheet')&&!e.target.closest('[data-act="close"]')&&!e.target.closest('.upd')&&!e.target.closest('.tabs')&&!e.target.closest('.am')&&!e.target.closest('.amb')&&!e.target.closest('.toast')){
     e.preventDefault();e.stopPropagation();
-    st.sheet=st.sheet==='add'||st.sheet==='ask'?'day':null;st.open=null;render();return;
+    if(st.sheet==='places') closePlaces();
+    else st.sheet=st.sheet==='add'||st.sheet==='ask'?'day':null;
+    st.open=null;render();return;
   }
   const t=e.target.closest('[data-act]');
-  if(!t||['note','datepick','q','qi','it-t','it-n','it-d','it-emo'].includes(t.dataset.act)) return;
+  if(!t||['note','datepick','q','qi','it-t','it-n','it-d','it-emo','pl-new-name'].includes(t.dataset.act)||/^pl[an]-/.test(t.dataset.act)) return;
   try{await handle(t.dataset.act,t);}catch(err){showError(err);}
 },true);
 
@@ -2055,7 +2121,7 @@ root.addEventListener('touchend',async e=>{
   touch=null;
   let act=null;
   if(t0.sheet){
-    if(dy>CLOSE_DRAG&&dy>Math.abs(dx)*1.5&&t0.top===0) act=st.sheet==='add'?'cancel':st.sheet==='ask'?'ask-close':'close';
+    if(dy>CLOSE_DRAG&&dy>Math.abs(dx)*1.5&&t0.top===0) act=st.sheet==='places'?'pl-close':st.sheet==='add'?'cancel':st.sheet==='ask'?'ask-close':'close';
     else if(t0.drag==='sheet') springBack(root.querySelector('.sheet:not(.closing)'));
   }else if(st.page&&!st.sheet&&!st.story&&dx>SWIPE&&dx>Math.abs(dy)*1.5) act=backAct();
   else if(!st.page&&!st.sheet&&!st.menu&&Math.abs(dx)>SWIPE&&Math.abs(dx)>Math.abs(dy)*1.5) act=dx>0?'prev':'next';
@@ -2065,6 +2131,16 @@ root.addEventListener('touchend',async e=>{
 
 root.addEventListener('change',async e=>{
   const t=e.target;
+  if(t.dataset&&t.dataset.plname){
+    const name=t.value.trim();
+    try{
+      if(!name) throw new Error('Il nome del luogo non può essere vuoto');
+      if(st.offline) throw new Error(OFFLINE_MSG);
+      await savePlace(t.dataset.plname,{name});
+      render();
+    }catch(err){showError(err);}
+    return;
+  }
   if(!t.dataset||t.dataset.act!=='datepick'||!t.value||t.value>todayIso) return;
   try{await handle('date',{dataset:{v:t.value}});}catch(err){showError(err);}
 });
@@ -2072,6 +2148,18 @@ root.addEventListener('change',async e=>{
 root.addEventListener('input',e=>{
   if(!e.target.dataset) return;
   if(e.target.dataset.act==='note') st.note=e.target.value;
+  else if(e.target.dataset.plnew!==undefined) st.placeDraft=e.target.value;
+  else if(e.target.dataset.plnote!==undefined){
+    const key=e.target.dataset.plnote;
+    if(key==='edit'){
+      st.placeEdit={...st.placeEdit,place_note:e.target.value};
+      const b=root.querySelector('[data-act="save"]');
+      if(b) render();
+    }else{
+      const i=Number(key);
+      st.steps[i]={...st.steps[i],place:{...stepPlaces(st.steps)[i],place_note:e.target.value}};
+    }
+  }
   else if(e.target.dataset.act==='q'){st.q=e.target.value;render();}
   else if(e.target.dataset.act==='qi'){
     const b=root.querySelector('[data-act="qi-add"]');

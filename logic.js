@@ -514,3 +514,65 @@ export function cameStats(events){
   });
   return out;
 }
+
+export const emptyPlace=()=>({place_id:null,place_who:null,place_note:''});
+
+export function stepPlaces(steps){
+  let last=emptyPlace();
+  return steps.map(s=>{
+    if(s.place) last=s.place;
+    return last;
+  });
+}
+
+export function removeStep(steps,i){
+  const gone=steps[i];
+  const out=steps.filter((_,k)=>k!==i);
+  if(gone&&gone.place&&out[i]&&!out[i].place) out[i]={...out[i],place:gone.place};
+  return out;
+}
+
+export function pickPlace(cur,place){
+  if(cur.place_id===place.id) return emptyPlace();
+  const who=cur.place_who;
+  const keep=who==='altro'||(who&&place.owners.includes(Number(who.slice(1))));
+  return {place_id:place.id,place_who:keep?who:null,place_note:who==='altro'?cur.place_note:''};
+}
+
+export function pickWho(cur,who){
+  const next=cur.place_who===who?null:who;
+  return {place_id:cur.place_id,place_who:next,place_note:next==='altro'?cur.place_note:''};
+}
+
+export function placeFields(p){
+  if(!p||!p.place_id) return emptyPlace();
+  return {place_id:p.place_id,place_who:p.place_who||null,place_note:p.place_who==='altro'?(p.place_note||'').trim():''};
+}
+
+export function placeLabel(p,places,names){
+  const place=p&&places.find(x=>x.id===p.place_id);
+  if(!place) return '';
+  const who=p.place_who==='altro'?(p.place_note||'').trim()||'altro':p.place_who?names[Number(p.place_who.slice(1))]:'';
+  return place.name+(who?' · '+who:'');
+}
+
+export function placeStats(events){
+  const map=new Map();
+  let none=0;
+  groupSessions(events).forEach(s=>{
+    const here=new Map();
+    s.items.forEach(e=>{
+      if(!e.place_id) return;
+      if(!here.has(e.place_id)) here.set(e.place_id,new Set());
+      here.get(e.place_id).add(e.place_who||'none');
+    });
+    if(!here.size) none++;
+    here.forEach((whos,id)=>{
+      if(!map.has(id)) map.set(id,{id,total:0,who:{p1:0,p2:0,altro:0,none:0}});
+      const row=map.get(id);
+      row.total++;
+      whos.forEach(w=>row.who[w]++);
+    });
+  });
+  return {rows:[...map.values()].sort((a,b)=>b.total-a.total),none};
+}

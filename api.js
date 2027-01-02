@@ -40,7 +40,27 @@ export async function loadMembers(){
   return data;
 }
 
-const EVENT_COLS='id,couple_id,event_date,type,who,note,moment,session_id,seq,came_p1,came_p2';
+const EVENT_COLS='id,couple_id,event_date,type,who,note,moment,session_id,seq,came_p1,came_p2,place_id,place_who,place_note';
+const PLACE_COLS='id,couple_id,name,icon,owners,archived';
+
+export async function loadPlaces(){
+  const {data,error}=await sb.from('places').select(PLACE_COLS).order('created_at').order('id');
+  fail(error,'Impossibile caricare i luoghi');
+  return data;
+}
+
+export async function addPlace(row){
+  const {data,error}=await sb.from('places').insert(row).select(PLACE_COLS);
+  fail(error,'Luogo non salvato');
+  return data[0];
+}
+
+export async function updatePlace(id,patch){
+  const {data,error}=await sb.from('places').update(patch).eq('id',id).select(PLACE_COLS);
+  fail(error,'Luogo non salvato');
+  if(!data.length) throw new Error('Luogo non salvato: non trovato');
+  return data[0];
+}
 
 export async function loadEvents(from,to){
   const {data,error}=await sb.from('events').select(EVENT_COLS).gte('event_date',from).lt('event_date',to).order('created_at');

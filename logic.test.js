@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {TYPES,pad,isoDate,flowOf,balance,monthKey,monthsStats,prevMonthKey,deltas,prevOf,daysTogether,togetherLabel,monthGrid,monthRange,typesOnDay,countsOnDay,monthStats,daysSince,agoLabel,whoLabel,whoFromChoice,MOMENTS,fasciaOf,whoOf,heatMap,weekdayCounts,records,momentCounts,searchNotes,searchIdeas,IDEA_CATS,IDEA_EMOJI,splitIdeas,lastEmoji,ideaFolders,pipFill,cleanFolderPrefs,folderOrder,reorderCats,arrangeFolders,groupSessions,cameStats} from './logic.js';
+import {TYPES,pad,isoDate,flowOf,balance,monthKey,monthsStats,prevMonthKey,deltas,prevOf,daysTogether,togetherLabel,monthGrid,monthRange,typesOnDay,countsOnDay,monthStats,daysSince,agoLabel,whoLabel,whoFromChoice,MOMENTS,fasciaOf,whoOf,heatMap,weekdayCounts,records,momentCounts,searchNotes,searchIdeas,IDEA_CATS,IDEA_EMOJI,splitIdeas,lastEmoji,ideaFolders,pipFill,cleanFolderPrefs,folderOrder,reorderCats,arrangeFolders,groupSessions,cameStats,emptyPlace,stepPlaces,removeStep,pickPlace,pickWho,placeFields,placeLabel,placeStats} from './logic.js';
 
 test('pad aggiunge lo zero',()=>{
   assert.equal(pad(3),'03');
@@ -544,4 +544,59 @@ test('cameStats ignora la risposta se la sessione non ha più atti adatti',()=>{
     p1:{yes:0,total:0},p2:{yes:1,total:1},
     byType:{sesso:{yes:0,total:0},pompino:{yes:0,total:0},anale:{yes:0,total:0},spagnola:{yes:0,total:0}}
   });
+});
+
+const PL=[{id:'L',name:'Letto',owners:[1,2]},{id:'M',name:'Macchina',owners:[2]}];
+const at=(id,who=null,note='')=>({place_id:id,place_who:who,place_note:note});
+
+test('stepPlaces: gli atti successivi copiano il precedente',()=>{
+  const r=stepPlaces([{type:'sesso',place:at('L','p2')},{type:'anale',place:null},{type:'leccata',place:at('M')},{type:'sesso',place:null}]);
+  assert.deepEqual(r.map(p=>p.place_id),['L','L','M','M']);
+});
+
+test('stepPlaces: un luogo tolto a mano non viene ereditato da sopra',()=>{
+  const r=stepPlaces([{place:at('L')},{place:emptyPlace()},{place:null}]);
+  assert.deepEqual(r.map(p=>p.place_id),['L',null,null]);
+});
+
+test('removeStep: chi ereditava conserva il luogo',()=>{
+  const r=removeStep([{type:'sesso',place:at('L')},{type:'anale',place:null}],0);
+  assert.deepEqual(r,[{type:'anale',place:at('L')}]);
+});
+
+test('pickPlace: secondo tocco toglie, proprietario non ammesso cade',()=>{
+  assert.deepEqual(pickPlace(at('L','p1'),PL[0]),emptyPlace());
+  assert.deepEqual(pickPlace(at('L','p1'),PL[1]),at('M'));
+  assert.deepEqual(pickPlace(at('L','p2'),PL[1]),at('M','p2'));
+  assert.deepEqual(pickPlace(at('L','altro','hotel'),PL[1]),at('M','altro','hotel'));
+});
+
+test('pickWho: secondo tocco toglie e il testo resta solo con altro',()=>{
+  assert.deepEqual(pickWho(at('L','altro','hotel'),'p1'),at('L','p1'));
+  assert.deepEqual(pickWho(at('L','p1'),'p1'),at('L'));
+});
+
+test('placeFields ripulisce il testo',()=>{
+  assert.deepEqual(placeFields(at('L','altro','  hotel ')),at('L','altro','hotel'));
+  assert.deepEqual(placeFields(at(null,'p1','x')),emptyPlace());
+  assert.deepEqual(placeFields(null),emptyPlace());
+});
+
+test('placeLabel',()=>{
+  const n={1:'Tomas',2:'Giulia'};
+  assert.equal(placeLabel(at('L','p2'),PL,n),'Letto · Giulia');
+  assert.equal(placeLabel(at('L','altro'),PL,n),'Letto · altro');
+  assert.equal(placeLabel(at('L','altro','hotel'),PL,n),'Letto · hotel');
+  assert.equal(placeLabel(at('L'),PL,n),'Letto');
+  assert.equal(placeLabel(emptyPlace(),PL,n),'');
+});
+
+test('placeStats conta le sessioni, anche con due posti',()=>{
+  const ev=(s,id,who)=>({id:s+id+who,session_id:s,seq:0,type:'sesso',...at(id,who)});
+  const r=placeStats([ev('a','L','p1'),ev('a','L','p1'),ev('a','L','p2'),ev('b','L',null),ev('b','M','p2'),ev('c',null,null)]);
+  assert.equal(r.none,1);
+  assert.deepEqual(r.rows,[
+    {id:'L',total:2,who:{p1:1,p2:1,altro:0,none:1}},
+    {id:'M',total:1,who:{p1:0,p2:1,altro:0,none:0}}
+  ]);
 });
