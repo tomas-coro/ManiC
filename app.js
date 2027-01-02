@@ -85,6 +85,7 @@ const st={
   addAuto:null,
   addClock:'',
   addTouched:false,
+  addOpen:null,
   open:null,
   undo:null,
   note:'',
@@ -391,6 +392,16 @@ function detail(){
   return h+'<button class="cta" data-act="goadd"'+lock+'>+ Aggiungi a questo giorno</button></section>';
 }
 
+const CAL_MI='<svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/></svg>';
+const coin=(t,cls)=>'<span class="adc '+(cls||'')+'"><svg class="rg" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="48" stroke-width="2.4"/><circle cx="50" cy="50" r="41.5" stroke-width="1.4" stroke-dasharray="1.2 4.6" stroke-linecap="round"/></svg>'+icon(t)+'</span>';
+
+function dayShort(iso){
+  if(iso===todayIso) return 'Oggi';
+  if(iso===addDays(todayIso,-1)) return 'Ieri';
+  const [y,m,d]=iso.split('-').map(Number);
+  return GIORNI[new Date(y,m-1,d).getDay()].slice(0,3)+' '+d+' '+MESI_BREVI[m-1].toLowerCase();
+}
+
 function addPanel(){
   const iso=st.addDate;
   const past=iso!==todayIso;
@@ -400,12 +411,23 @@ function addPanel(){
   const ok=total>0&&changed&&st.addMom!==null&&iso<=todayIso&&!st.busy&&!st.offline;
   const auto=!editing&&!past&&!st.addTouched&&st.addMom===st.addAuto;
   const hint=auto?'<i></i>Adesso sono le '+st.addClock+': scelta in automatico':st.addMom===null?'Scegli in che fascia è successo':st.addMom==='nd'?'Va in &ldquo;Senza momento&rdquo;':'Fascia scelta da te';
-  let h='<div class="sh-hd"><div class="sh-tt">'+(editing?'Modifica':'Aggiungi')+'<small>'+dateTitle(iso)+'</small></div><button class="sh-x" data-act="cancel" aria-label="Torna al giorno">×</button></div><div class="sh-bd">';
-  h+='<div class="wk" role="group" aria-label="Giorno">'+stripDays(iso).map(d=>{
-    const [y,m,n]=d.split('-').map(Number);
-    return '<button data-act="date" data-v="'+d+'" aria-pressed="'+(d===iso)+'"><span>'+GIORNI[new Date(y,m-1,n).getDay()].slice(0,3)+'</span><b>'+n+'</b></button>';
-  }).join('')+'</div>';
-  h+='<label class="mnd more">Altro giorno<input type="date" class="dpk" data-act="datepick" max="'+todayIso+'" value="'+iso+'" aria-label="Scegli un altro giorno"></label>';
+  const openM=st.addOpen==='m'||(st.addMom===null&&st.addOpen!=='d');
+  const pill=(k,on,text)=>'<button data-act="ad-open" data-v="'+k+'" aria-expanded="'+on+'">'+text+'</button>';
+  const momText=st.addMom===null?'Fascia?':st.addMom==='nd'?'Non ricordo':momLabel(st.addMom);
+  let h='<div class="sh-hd ad-hd"><div class="sh-tt ad-tt"><small>'+(editing?'Modifica':'Aggiungi')+'</small>'+dateTitle(iso)+'</div><button class="sh-x" data-act="cancel" aria-label="Torna al giorno">×</button></div><div class="sh-bd ad">';
+  h+='<div class="ad-when">'+pill('d',st.addOpen==='d',CAL_MI+'<span>'+dayShort(iso)+'</span>')+pill('m',openM,(MIC[st.addMom]||MIC.nd)+'<span'+(st.addMom===null?' class="warn"':'')+'>'+momText+'</span>'+(auto?'<i></i>':''))+'</div>';
+  if(st.addOpen==='d'){
+    h+='<div class="wk" role="group" aria-label="Giorno">'+stripDays(iso).map(d=>{
+      const [y,m,n]=d.split('-').map(Number);
+      return '<button data-act="date" data-v="'+d+'" aria-pressed="'+(d===iso)+'"><span>'+GIORNI[new Date(y,m-1,n).getDay()].slice(0,3)+'</span><b>'+n+'</b></button>';
+    }).join('')+'</div>';
+    h+='<label class="mnd more">Altro giorno<input type="date" class="dpk" data-act="datepick" max="'+todayIso+'" value="'+iso+'" aria-label="Scegli un altro giorno"></label>';
+  }
+  if(openM){
+    h+='<div class="hint'+(st.addMom===null?' warn':'')+'" role="status">'+hint+'</div>';
+    h+='<div class="mseg" role="group" aria-label="Fascia">'+MOMENTS.map(m=>'<button data-act="mom" data-v="'+m.k+'" aria-pressed="'+(st.addMom===m.k)+'">'+MIC[m.k]+m.label+'<small>'+m.range+'</small></button>').join('')+'</div>';
+    h+='<button class="mnd" data-act="mom" data-v="nd" aria-pressed="'+(st.addMom==='nd')+'">Non ricordo</button>';
+  }
   if(editing){
     const n=sessionRows(editing.session_id||editing.id).length;
     h+='<div class="ar-list"><div class="ar on" style="--cc:var(--c-'+editing.type+')">'+icon(editing.type)+'<span class="ar-n">'+editing.type+'<small>'+flowOf(editing.type,st.me.slot)+'</small></span></div></div>';
@@ -414,14 +436,14 @@ function addPanel(){
     if(n>1) h+='<button class="plc-all" role="switch" aria-checked="'+st.placeAll+'" data-act="pl-all"><span>Luogo a tutta la sessione<small>'+(st.placeAll?'Vale per tutti i '+n+' atti':'Solo per questo atto')+'</small></span><i aria-hidden="true"></i></button>';
     h+='<ol class="steps"><li>'+placePicker(st.placeEdit||emptyPlace(),st.places,names(),'edit')+'</li></ol>';
   }else{
-    h+='<div class="sh-lab">Tocca nell&rsquo;ordine in cui è successo</div><div class="pick">'+TYPES.map(t=>'<button style="--cc:var(--c-'+t+')" data-act="inc" data-v="'+t+'">'+icon(t)+'<span>'+t+'</span></button>').join('')+'</div>';
-    h+='<div class="sh-lab">La sessione</div>'+(st.steps.length?'<ol class="steps">'+stepPlaces(st.steps).map((p,i)=>{const t=st.steps[i].type;return '<li><span class="st-i">'+(i+1)+'</span>'+icon(t)+'<span class="st-n">'+t+'<small>'+flowOf(t,st.me.slot)+'</small></span><button data-act="dec" data-v="'+i+'" aria-label="Togli '+t+'">×</button>'+placePill(p,st.places,names(),i,st.placeOpen===i)+(st.placeOpen===i?placePicker(p,st.places,names(),i):'')+'</li>';}).join('')+'</ol>':'<p class="void">Ancora niente: tocca un atto qui sopra</p>');
+    h+='<div class="coins">'+TYPES.map(t=>{
+      const at=st.steps.map((x,i)=>x.type===t?i+1:0).filter(Boolean);
+      return '<button class="'+(at.length?'sel':'')+'" style="--cc:var(--c-'+t+')" data-act="inc" data-v="'+t+'"><span class="cw">'+coin(t)+(at.length?'<b class="no">'+(at.length>2?'×'+at.length:at.join('·'))+'</b>':'')+'</span><em>'+t+'</em></button>';
+    }).join('')+'</div>';
+    h+='<div class="ad-rule">La sessione</div>'+(st.steps.length?'<ol class="steps th">'+stepPlaces(st.steps).map((p,i)=>{const t=st.steps[i].type;return '<li style="--cc:var(--c-'+t+')">'+coin(t,'sm')+'<span class="st-n">'+t+'<small>'+flowOf(t,st.me.slot)+'</small></span><button data-act="dec" data-v="'+i+'" aria-label="Togli '+t+'">×</button>'+placePill(p,st.places,names(),i,st.placeOpen===i)+(st.placeOpen===i?placePicker(p,st.places,names(),i):'')+'</li>';}).join('')+'</ol>':'<div class="ad-ghost" aria-hidden="true"><i>1</i><i>2</i><i>3</i></div><p class="ad-void">Tocca i medaglioni nell&rsquo;ordine in cui è successo</p>');
   }
-  h+='<div class="sh-lab">Quando</div><div class="hint'+(st.addMom===null?' warn':'')+'" role="status">'+hint+'</div>';
-  h+='<div class="mseg" role="group" aria-label="Fascia">'+MOMENTS.map(m=>'<button data-act="mom" data-v="'+m.k+'" aria-pressed="'+(st.addMom===m.k)+'">'+MIC[m.k]+m.label+'<small>'+m.range+'</small></button>').join('')+'</div>';
-  h+='<button class="mnd" data-act="mom" data-v="nd" aria-pressed="'+(st.addMom==='nd')+'">Non ricordo</button>';
-  h+='<div class="sh-lab">Nota (facoltativa)</div><input class="note" type="text" maxlength="80" placeholder="una riga, se vuoi" value="'+esc(st.note)+'" data-act="note" aria-label="Nota">';
-  const label=st.busy?'Salvataggio':editing?(st.addMom===null?'Scegli la fascia':changed?'Salva modifica':'Nessuna modifica'):!total?'Scegli un atto':st.addMom===null?'Scegli la fascia':'Salva &middot; '+total;
+  h+='<input class="note ad-note" type="text" maxlength="80" placeholder="Una nota, se vuoi" value="'+esc(st.note)+'" data-act="note" aria-label="Nota">';
+  const label=st.busy?'Salvataggio':editing?(st.addMom===null?'Scegli la fascia':changed?'Salva modifica':'Nessuna modifica'):!total?'Scegli un atto':st.addMom===null?'Scegli la fascia':'Salva &middot; '+total+(total===1?' atto':' atti');
   return h+'</div><div class="sh-ft"><button class="cta ghost" data-act="cancel">Annulla</button><button class="cta" data-act="save"'+(ok?'':' disabled')+'>'+label+'</button></div>';
 }
 
@@ -1665,7 +1687,7 @@ function startAdd(iso,mom){
   autoMom();
   st.steps=[];st.ask=null;st.placeOpen=null;st.placeEdit=null;st.placeAll=false;
   st.note='';st.error='';st.open=null;st.editId=null;
-  st.sheet='add';st.addDate=iso;
+  st.sheet='add';st.addDate=iso;st.addOpen=null;
   st.addTouched=!!mom;
   st.addMom=mom||(iso===todayIso?st.addAuto:null);
 }
@@ -1676,7 +1698,7 @@ function startEdit(ev){
   st.placeEdit=placeFields(ev);
   st.placeAll=placeAllDefault(sessionRows(ev.session_id||ev.id),ev.id);
   st.note=ev.note||'';st.error='';st.open=null;
-  st.sheet='add';st.addDate=ev.event_date;
+  st.sheet='add';st.addDate=ev.event_date;st.addOpen=null;
   st.addTouched=true;
   st.addMom=ev.moment||'nd';
 }
@@ -1927,13 +1949,18 @@ async function handle(act,t){
   else if(act==='pl-close'){closePlaces();}
   else if(act==='pl-stat'){st.placeStat=st.placeStat===t.dataset.v?null:t.dataset.v;}
   else if(act==='ask-close'){st.sheet=null;st.open=null;st.ask=null;}
+  else if(act==='ad-open'){
+    const shown=t.getAttribute('aria-expanded')==='true';
+    st.addOpen=shown?null:t.dataset.v;
+  }
   else if(act==='date'){
-    st.addDate=t.dataset.v;
+    st.addDate=t.dataset.v;st.addOpen=null;
     if(!st.addTouched){autoMom();st.addMom=st.addDate===todayIso?st.addAuto:null;}
   }
   else if(act==='mom'){
     st.addTouched=true;
-    st.addMom=st.addMom===t.dataset.v?null:t.dataset.v;
+    st.addMom=t.dataset.v;
+    st.addOpen=null;
   }
   else if(st.offline&&(act==='idea-save'||act==='qi-add'||act==='idea-done'||act==='idea-del'||act==='save'||act==='del'||act==='save-name'||act==='save-since'||act==='save-pw'||act==='emom'||act==='came'||act==='undo'||act==='pl-add'||act==='pl-del'||act==='pl-own'||act==='cyc'||act==='cyc-save')){
     showError(new Error(OFFLINE_MSG));
