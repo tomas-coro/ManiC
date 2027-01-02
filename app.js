@@ -1,4 +1,4 @@
-import {periodRecap,recapPeriods,dueRecaps,ideasRecap,TYPES,MESI,GIORNI,DOW,isoDate,monthGrid,monthRange,typesOnDay,countsOnDay,monthStats,daysSince,agoLabel,flowOf,MOMENTS,fasciaOf,whoOf,TOGETHER_SINCE,balance,monthKey,monthsStats,prevMonthKey,prevOf,daysTogether,togetherLabel,heatMap,weekdayCounts,records,momentCounts,searchNotes,IDEA_CATS,IDEA_EMOJI,splitIdeas,lastEmoji,ideaFolders,pipFill,cleanFolderPrefs,folderOrder,reorderCats,arrangeFolders,emptyPlace,stepPlaces,removeStep,pickPlace,pickWho,placeFields,searchIdeas,groupSessions,cameStats,HIS_ACTS} from './logic.js';
+import {periodRecap,recapPeriods,dueRecaps,ideasRecap,TYPES,MESI,GIORNI,DOW,isoDate,monthGrid,monthRange,typesOnDay,countsOnDay,monthStats,daysSince,agoLabel,flowOf,MOMENTS,fasciaOf,whoOf,TOGETHER_SINCE,balance,monthKey,monthsStats,prevMonthKey,prevOf,daysTogether,togetherLabel,heatMap,weekdayCounts,records,momentCounts,searchNotes,IDEA_CATS,IDEA_EMOJI,splitIdeas,lastEmoji,ideaFolders,pipFill,cleanFolderPrefs,folderOrder,reorderCats,arrangeFolders,emptyPlace,stepPlaces,removeStep,pickPlace,pickWho,placeFields,searchIdeas,groupSessions,cameStats,HIS_ACTS,placeAllDefault,placeTargets} from './logic.js';
 import {SPRITE} from './icons.js';
 import {recapCards,recapEntry,recapRows,storyOpen,recapStoryInner} from './recap.js';
 import * as api from './api.js';
@@ -61,6 +61,7 @@ const st={
   places:[],
   placeOpen:null,
   placeEdit:null,
+  placeAll:false,
   placeBack:null,
   placeDraft:'',
   placeStat:null,
@@ -337,8 +338,10 @@ function addPanel(){
   if(editing){
     const n=sessionRows(editing.session_id||editing.id).length;
     h+='<div class="ar-list"><div class="ar on" style="--cc:var(--c-'+editing.type+')">'+icon(editing.type)+'<span class="ar-n">'+editing.type+'<small>'+flowOf(editing.type,st.me.slot)+'</small></span></div></div>';
-    if(n>1) h+='<p class="hint-s">Giorno, fascia e nota valgono per tutta la sessione ('+n+' atti). Il luogo solo per questo.</p>';
-    h+='<div class="sh-lab">Dove (facoltativo)</div><ol class="steps"><li>'+placePicker(st.placeEdit||emptyPlace(),st.places,names(),'edit')+'</li></ol>';
+    if(n>1) h+='<p class="hint-s">Giorno, fascia e nota valgono per tutta la sessione ('+n+' atti).</p>';
+    h+='<div class="sh-lab">Dove (facoltativo)</div>';
+    if(n>1) h+='<button class="plc-all" role="switch" aria-checked="'+st.placeAll+'" data-act="pl-all"><span>Luogo a tutta la sessione<small>'+(st.placeAll?'Vale per tutti i '+n+' atti':'Solo per questo atto')+'</small></span><i aria-hidden="true"></i></button>';
+    h+='<ol class="steps"><li>'+placePicker(st.placeEdit||emptyPlace(),st.places,names(),'edit')+'</li></ol>';
   }else{
     h+='<div class="sh-lab">Tocca nell&rsquo;ordine in cui è successo</div><div class="pick">'+TYPES.map(t=>'<button style="--cc:var(--c-'+t+')" data-act="inc" data-v="'+t+'">'+icon(t)+'<span>'+t+'</span></button>').join('')+'</div>';
     h+='<div class="sh-lab">La sessione</div>'+(st.steps.length?'<ol class="steps">'+stepPlaces(st.steps).map((p,i)=>{const t=st.steps[i].type;return '<li><span class="st-i">'+(i+1)+'</span>'+icon(t)+'<span class="st-n">'+t+'<small>'+flowOf(t,st.me.slot)+'</small></span><button data-act="dec" data-v="'+i+'" aria-label="Togli '+t+'">×</button>'+placePill(p,st.places,names(),i,st.placeOpen===i)+(st.placeOpen===i?placePicker(p,st.places,names(),i):'')+'</li>';}).join('')+'</ol>':'<p class="void">Ancora niente: tocca un atto qui sopra</p>');
@@ -1530,7 +1533,7 @@ function autoMom(){
 
 function startAdd(iso,mom){
   autoMom();
-  st.steps=[];st.ask=null;st.placeOpen=null;st.placeEdit=null;
+  st.steps=[];st.ask=null;st.placeOpen=null;st.placeEdit=null;st.placeAll=false;
   st.note='';st.error='';st.open=null;st.editId=null;
   st.sheet='add';st.addDate=iso;
   st.addTouched=!!mom;
@@ -1541,21 +1544,21 @@ function startEdit(ev){
   autoMom();
   st.editId=ev.id;
   st.placeEdit=placeFields(ev);
+  st.placeAll=placeAllDefault(sessionRows(ev.session_id||ev.id),ev.id);
   st.note=ev.note||'';st.error='';st.open=null;
   st.sheet='add';st.addDate=ev.event_date;
   st.addTouched=true;
   st.addMom=ev.moment||'nd';
 }
 
-const samePlace=(a,b)=>a.place_id===b.place_id&&a.place_who===b.place_who&&a.place_note===b.place_note;
-const placeChanged=ev=>!samePlace(placeFields(st.placeEdit),placeFields(ev));
+const placeChanged=ev=>placeTargets(sessionRows(ev.session_id||ev.id),ev.id,placeFields(st.placeEdit),st.placeAll).length>0;
 
-async function applyEdit(id,patch,place){
+async function applyEdit(id,patch,places){
   const ev=findEvent(id);
   if(!ev) throw new Error('Modifica non riuscita: evento non trovato');
   const rows=await api.updateEvents(sessionRows(ev.session_id||ev.id).map(e=>e.id),patch);
   rows.forEach(r=>patchEvent(r.id,r));
-  if(place&&!samePlace(place,placeFields(ev))) (await api.updateEvents([id],place)).forEach(r=>patchEvent(r.id,r));
+  for(const {ids,place} of places) (await api.updateEvents(ids,place)).forEach(r=>patchEvent(r.id,r));
   persist();
   const date=rows[0].event_date;
   st.sel=date;st.sheet='day';st.open=null;st.editId=null;
@@ -1770,6 +1773,7 @@ async function handle(act,t){
     if(key==='edit') st.placeEdit=next;
     else st.steps[i]={...st.steps[i],place:next};
   }
+  else if(act==='pl-all'){st.placeAll=!st.placeAll;}
   else if(act==='pl-manage'){
     st.placeBack=st.sheet;st.sheet='places';st.placeDraft='';
     if(!st.offline) st.places=await api.loadPlaces();
@@ -1792,9 +1796,13 @@ async function handle(act,t){
   else if(act==='save'&&st.editId){
     const ev=findEvent(st.editId);
     if(!ev||st.addMom===null||st.addDate>todayIso) return;
-    const before={id:ev.id,event_date:ev.event_date,moment:ev.moment||null,note:ev.note||'',place:placeFields(ev)};
+    const before={id:ev.id,event_date:ev.event_date,moment:ev.moment||null,note:ev.note||'',places:[]};
+    const rows=sessionRows(ev.session_id||ev.id);
+    const place=placeFields(st.placeEdit);
+    const ids=placeTargets(rows,ev.id,place,st.placeAll);
+    before.places=rows.filter(r=>ids.includes(r.id)).map(r=>({ids:[r.id],place:placeFields(r)}));
     st.busy=true;render();
-    await applyEdit(ev.id,{event_date:st.addDate,moment:st.addMom==='nd'?null:st.addMom,note:st.note.trim()},placeFields(st.placeEdit));
+    await applyEdit(ev.id,{event_date:st.addDate,moment:st.addMom==='nd'?null:st.addMom,note:st.note.trim()},ids.length?[{ids,place}]:[]);
     st.busy=false;
     toast('Modificato',{revert:before});
   }
@@ -1944,7 +1952,7 @@ async function handle(act,t){
       toast('Luogo ripristinato');
     }else if(ev.revert){
       const r=ev.revert;
-      await applyEdit(r.id,{event_date:r.event_date,moment:r.moment,note:r.note},r.place);
+      await applyEdit(r.id,{event_date:r.event_date,moment:r.moment,note:r.note},r.places);
       toast('Modifica annullata');
     }else{
       const [back]=await api.addEvents([{couple_id:ev.couple_id,event_date:ev.event_date,type:ev.type,who:ev.who,note:ev.note,moment:ev.moment||null,session_id:ev.session_id||null,seq:ev.seq??null,came_p1:ev.came_p1??null,came_p2:ev.came_p2??null,...placeFields(ev)}]);

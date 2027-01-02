@@ -576,3 +576,17 @@ export function placeStats(events){
   });
   return {rows:[...map.values()].sort((a,b)=>b.total-a.total),none};
 }
+
+export const samePlace=(a,b)=>a.place_id===b.place_id&&a.place_who===b.place_who&&a.place_note===b.place_note;
+
+export function placeAllDefault(rows,id){
+  const own=placeFields(rows.find(r=>r.id===id));
+  return rows.length>1&&rows.every(r=>{
+    const p=placeFields(r);
+    return r.id===id||!p.place_id||samePlace(p,own);
+  });
+}
+
+export function placeTargets(rows,id,place,all){
+  return rows.filter(r=>(all||r.id===id)&&!samePlace(placeFields(r),place)).map(r=>r.id);
+}

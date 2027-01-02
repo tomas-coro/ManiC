@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {TYPES,pad,isoDate,flowOf,balance,monthKey,monthsStats,prevMonthKey,deltas,prevOf,daysTogether,togetherLabel,monthGrid,monthRange,typesOnDay,countsOnDay,monthStats,daysSince,agoLabel,whoLabel,whoFromChoice,MOMENTS,fasciaOf,whoOf,heatMap,weekdayCounts,records,momentCounts,searchNotes,searchIdeas,IDEA_CATS,IDEA_EMOJI,splitIdeas,lastEmoji,ideaFolders,pipFill,cleanFolderPrefs,folderOrder,reorderCats,arrangeFolders,groupSessions,cameStats,emptyPlace,stepPlaces,removeStep,pickPlace,pickWho,placeFields,placeLabel,placeStats} from './logic.js';
+import {TYPES,pad,isoDate,flowOf,balance,monthKey,monthsStats,prevMonthKey,deltas,prevOf,daysTogether,togetherLabel,monthGrid,monthRange,typesOnDay,countsOnDay,monthStats,daysSince,agoLabel,whoLabel,whoFromChoice,MOMENTS,fasciaOf,whoOf,heatMap,weekdayCounts,records,momentCounts,searchNotes,searchIdeas,IDEA_CATS,IDEA_EMOJI,splitIdeas,lastEmoji,ideaFolders,pipFill,cleanFolderPrefs,folderOrder,reorderCats,arrangeFolders,groupSessions,cameStats,emptyPlace,stepPlaces,removeStep,pickPlace,pickWho,placeFields,placeLabel,placeStats,placeAllDefault,placeTargets} from './logic.js';
 
 test('pad aggiunge lo zero',()=>{
   assert.equal(pad(3),'03');
@@ -599,4 +599,27 @@ test('placeStats conta le sessioni, anche con due posti',()=>{
     {id:'L',total:2,who:{p1:1,p2:1,altro:0,none:1}},
     {id:'M',total:1,who:{p1:0,p2:1,altro:0,none:0}}
   ]);
+});
+
+const row=(id,place_id=null,place_who=null,place_note='')=>({id,place_id,place_who,place_note});
+
+test('tutta la sessione: acceso se gli altri atti sono senza luogo o uguali',()=>{
+  assert.equal(placeAllDefault([row('a','l'),row('b'),row('c')],'a'),true);
+  assert.equal(placeAllDefault([row('a','l'),row('b','l'),row('c')],'a'),true);
+  assert.equal(placeAllDefault([row('a'),row('b'),row('c')],'b'),true);
+});
+
+test('tutta la sessione: spento se gli altri hanno un luogo diverso o l\'atto è uno solo',()=>{
+  assert.equal(placeAllDefault([row('a','l'),row('b','d'),row('c')],'a'),false);
+  assert.equal(placeAllDefault([row('a','l'),row('b')],'b'),false);
+  assert.equal(placeAllDefault([row('a','l','p1'),row('b','l','p2')],'a'),false);
+  assert.equal(placeAllDefault([row('a','l')],'a'),false);
+});
+
+test('placeTargets dice quali atti vanno aggiornati',()=>{
+  const rows=[row('a','l'),row('b'),row('c','d')];
+  const letto={place_id:'l',place_who:null,place_note:''};
+  assert.deepEqual(placeTargets(rows,'a',letto,true),['b','c']);
+  assert.deepEqual(placeTargets(rows,'a',letto,false),[]);
+  assert.deepEqual(placeTargets(rows,'b',letto,false),['b']);
 });
