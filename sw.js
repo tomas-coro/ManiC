@@ -1,4 +1,4 @@
-const CACHE='manic-v21';
+const CACHE='manic-v22';
 const FILES=['./','index.html','style.css','app.js','api.js','logic.js','recap.js','pin.js','update.js','icons.js','cache.js','places.js','config.js','manifest.webmanifest','icon.svg','icon-192.png','icon-512.png','apple-touch-icon.png','assets/wordmark-completo.png','assets/wordmark-lettere.png'];
 
 const EXTERNAL=['cdn.jsdelivr.net','fonts.googleapis.com','fonts.gstatic.com'];

@@ -984,22 +984,25 @@ async function refreshQuiet(){
 
 function tabs(){
   const cur=st.page==='settings'?'settings':st.page==='stats'?'stats':st.page==='ideas'?'ideas':st.page==='search'?'':'cal';
-  const b=(id,act,svg,label,dot)=>'<button class="tab" data-act="'+act+'" aria-current="'+(cur===id)+'">'+svg+(dot?'<i class="dot"></i>':'')+'<span>'+label+'</span></button>';
+  const b=(id,act,svg,label,dot)=>'<button class="tab" data-act="'+act+'" aria-current="'+(cur===id)+'"><i class="pi">'+svg+'</i>'+(dot?'<i class="dot"></i>':'')+'<span>'+label+'</span></button>';
   const open=st.menu||st.sheet==='places'||st.sheet==='add'||st.sheet==='ask'||st.sheet==='idea';
   const plus='<button class="plus'+(open?' x':'')+'" data-act="plus" aria-expanded="'+st.menu+'" aria-label="'+(st.menu?'Chiudi il menu':open?'Chiudi':'Aggiungi')+'"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>';
-  return '<nav class="tabs tacca" aria-label="Sezioni">'+b('cal','tab-cal',CAL,'Calendario',false)+b('ideas','ideas',BULB,'Idee',false)+plus+b('stats','stats',BARS,'Statistiche',recapPending())+b('settings','settings',GEAR,'Impostazioni',false)+'</nav>';
+  return '<nav class="tabs full" aria-label="Sezioni">'+b('cal','tab-cal',CAL,'Calendario',false)+b('ideas','ideas',BULB,'Idee',false)+plus+b('stats','stats',BARS,'Statistiche',recapPending())+b('settings','settings',GEAR,'Impostazioni',false)+'</nav>';
 }
-
-const MENU_ATTO='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M8 3v4M16 3v4M4 10h16M12 13v4M10 15h4"/></svg>';
-const MENU_IDEA='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/></svg>';
 
 const menuBack=()=>st.menu?'<div class="amb" data-act="plus-close"></div>':'';
 
-const MENU_IDEA_FULL='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h10l4 4v12H5z"/><path d="M15 4v4h4M8 13h8M8 17h5"/></svg>';
+const MENU_RING='<svg class="crn-r" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47" stroke-width="2.5"/><circle cx="50" cy="50" r="49.5" stroke-width=".7" stroke-dasharray="1 5" opacity=".7"/></svg>';
+
+const MENU=[
+  ['quick','atto','Atto','Segna un atto','<path d="M12 20.5S3.5 15.2 3.5 9.2A4.6 4.6 0 0 1 12 6.7a4.6 4.6 0 0 1 8.5 2.5c0 6-8.5 11.3-8.5 11.3z" fill="currentColor" stroke="none"/>'],
+  ['plus-idea','idea','Idea','Nuova idea','<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.3 1 2.1h5c0-.8.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>'],
+  ['plus-idea-full','full','Idea completa','Idea completa con emoji, nota e cartelle','<path d="M5 4h10l4 4v12H5z"/><path d="M15 4v4h4M8 13h8M8 17h5"/>']
+];
 
 function menuHtml(){
   if(!st.menu) return '';
-  return '<div class="am" role="menu"><button role="menuitem" data-act="quick"><span class="ai">'+MENU_ATTO+'</span><span><b>Segna un atto</b><small>oggi o un altro giorno</small></span></button><button role="menuitem" data-act="plus-idea"><span class="ai">'+MENU_IDEA+'</span><span><b>Nuova idea</b><small>scrivila nella lista</small></span></button><button role="menuitem" data-act="plus-idea-full"><span class="ai">'+MENU_IDEA_FULL+'</span><span><b>Idea completa</b><small>emoji, nota e cartelle</small></span></button></div>';
+  return '<div class="am" role="menu">'+MENU.map(([act,cls,label,name,path])=>'<button class="crn-b crn-'+cls+'" role="menuitem" data-act="'+act+'" aria-label="'+name+'"><span class="crn">'+MENU_RING+'<svg class="crn-i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+path+'</svg></span><b>'+label+'</b></button>').join('')+'</div>';
 }
 
 const BACK=t=>'<div class="hd hd-back"><button class="gear" data-act="tab-cal" aria-label="Torna al calendario">&lsaquo;</button><h1 class="pg-t">'+t+'</h1><span></span></div>';
@@ -1272,9 +1275,12 @@ function renderApp(){
     shownMonth=mKey;
   }
   root.querySelectorAll('.gm-s').forEach(e=>{if(!e._s){e._s=1;e.scrollLeft=e.scrollWidth;}});
+  const wasX=!!phone.querySelector(':scope > .tabs .plus.x');
   sync(phone,[['amb',menuBack()],['tabs',tabs()],['menu',menuHtml()]],main);
   const tb=phone.querySelector(':scope > .tabs');
   if(tb) phone.style.setProperty('--tabh',tb.offsetHeight+'px');
+  if(tb&&changed) tb.classList.add('go');
+  if(tb&&!wasX) tb.classList.add('spin');
   root.querySelectorAll('.cell.sel').forEach(c=>c.classList.remove('sel'));
   const open=(page==='cal'&&(st.sheet==='add'||st.sheet==='ask')&&st.sel)||(st.sheet==='idea'&&!!st.idea)||st.sheet==='places';
   if(page!=='stats') st.story=null;
