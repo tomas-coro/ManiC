@@ -8,7 +8,7 @@ const plural=(n,one,many)=>n===1?one:many;
 const num=n=>n.toLocaleString('it-IT');
 const GO='<svg class="go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
 const MOM_IS={mat:'è mattina',pom:'è pomeriggio',ser:'è sera',not:'è notte'};
-const MOM_RANGE={mat:'tra le 6 e le 12',pom:'tra le 12 e le 18',ser:'tra le 18 e le 23',not:'tra le 23 e le 6'};
+const MOM_RANGE={mat:'tra le 6 e le 12',pom:'tra le 12 e le 18',ser:'tra le 18 e mezzanotte',not:'tra mezzanotte e le 6'};
 const MONTH_LETTERS='GFMAMGLASOND';
 
 function dateParts(iso){

@@ -79,16 +79,16 @@ export function flowOf(type,mySlot){
 }
 
 export const MOMENTS=[
+  {k:'not',label:'Notte',range:'00-6'},
   {k:'mat',label:'Mattina',range:'6-12'},
   {k:'pom',label:'Pomeriggio',range:'12-18'},
-  {k:'ser',label:'Sera',range:'18-23'},
-  {k:'not',label:'Notte',range:'23-6'}
+  {k:'ser',label:'Sera',range:'18-23:59'}
 ];
 
 export function fasciaOf(hour){
   if(hour>=6&&hour<12) return 'mat';
   if(hour>=12&&hour<18) return 'pom';
-  if(hour>=18&&hour<23) return 'ser';
+  if(hour>=18) return 'ser';
   return 'not';
 }
 

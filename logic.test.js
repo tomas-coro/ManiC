@@ -227,13 +227,13 @@ test('records senza eventi',()=>{
   assert.equal(r.bestDay.n,0);
 });
 
-test('fasciaOf rispetta i confini 6-12, 12-18, 18-23, 23-6',()=>{
+test('fasciaOf rispetta i confini 0-6, 6-12, 12-18, 18-24',()=>{
   const at=h=>fasciaOf(h);
-  assert.deepEqual([5,6,11,12,17,18,22,23,0].map(at),['not','mat','mat','pom','pom','ser','ser','not','not']);
+  assert.deepEqual([0,2,5,6,11,12,17,18,23].map(at),['not','not','not','mat','mat','pom','pom','ser','ser']);
 });
 
 test('MOMENTS ha le 4 fasce in ordine',()=>{
-  assert.deepEqual(MOMENTS.map(m=>m.k),['mat','pom','ser','not']);
+  assert.deepEqual(MOMENTS.map(m=>m.k),['not','mat','pom','ser']);
 });
 
 test('whoOf: pompino e spagnola a p1, leccata e ditalini a p2, sesso e anale both',()=>{
@@ -255,7 +255,7 @@ test('momentCounts conta per fascia, filtra per mese e tiene a parte gli atti se
 
 test('momentCounts: parita = prima fascia in ordine, nessun atto con fascia = fav null',()=>{
   const tie=[{event_date:'2026-11-10',moment:'pom'},{event_date:'2026-11-11',moment:'not'}];
-  assert.equal(momentCounts(tie,null).fav,'pom');
+  assert.equal(momentCounts(tie,null).fav,'not');
   const none=[{event_date:'2026-11-10',moment:null}];
   assert.deepEqual(momentCounts(none,null),{mat:0,pom:0,ser:0,not:0,none:1,fav:null});
   assert.equal(momentCounts([],null).fav,null);
