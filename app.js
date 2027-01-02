@@ -2,6 +2,7 @@ import {periodRecap,recapPeriods,dueRecaps,ideasRecap,TYPES,MESI,GIORNI,DOW,isoD
 import {SPRITE} from './icons.js';
 import {recapCards,recapEntry,recapRows,storyOpen,recapStoryInner} from './recap.js';
 import * as api from './api.js';
+import {bindCapsule} from './nav.js';
 import {addDays as plusDays,coveredDays,cycleAt,cycleActions,needsEnd,estimate,cycleStats} from './cycle.js';
 import {placeLine,placePill,placePicker,placeEditor,placeCard} from './places.js';
 import {fetchSignature,shortVersion} from './update.js';
@@ -111,11 +112,11 @@ const wm=full=>'<img class="wmi" src="assets/wordmark-'+(full?'completo':'letter
 const LOCK='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
 const LENS='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>';
 const HEART='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/></svg>';
-const GEAR='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
+const GEAR='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="f" d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/><circle class="d" cx="12" cy="12" r="3"/></svg>';
 
-const BARS='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-6"/></svg>';
-const CAL='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M8 3v4M16 3v4M4 10h16"/></svg>';
-const BULB='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/></svg>';
+const BARS='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect class="f" x="3.5" y="11" width="4" height="9.5" rx="1.5"/><rect class="f" x="10" y="3.5" width="4" height="17" rx="1.5"/><rect class="f" x="16.5" y="14" width="4" height="6.5" rx="1.5"/></svg>';
+const CAL='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect class="f" x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M8 3v4M16 3v4"/><path class="d" d="M3.5 10h17"/></svg>';
+const BULB='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="f" d="M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/><path d="M9 18.5h6M10 21h4"/></svg>';
 const RECAP_KEY='manic-recap';
 const SEEN_KEY='manic-recap-seen';
 const EMOJI_KEY='manic-emoji';
@@ -311,6 +312,15 @@ function sessionHtml(s){
 
 const DROP='<svg class="cyc-drop" viewBox="0 0 10 13" aria-hidden="true"><path d="M5 0C7.5 3.8 10 6 10 8.4A5 4.6 0 0 1 0 8.4C0 6 2.5 3.8 5 0Z"/></svg>';
 const CYC_LABEL={new:'Inizia questo giorno',end:'Finito questo giorno',start:'L\'inizio è qui',del:'Elimina'};
+
+function cycleSoon(){
+  const hit=cycleAt(st.cycles,todayIso,todayIso);
+  if(hit) return 'ciclo, giorno '+hit.day;
+  const next=estimate(st.cycles,todayIso);
+  if(!next||next.start<=todayIso) return '';
+  const left=Math.round((Date.parse(next.start)-Date.parse(todayIso))/86400000);
+  return left>7?'':left===1?'ciclo domani':'ciclo tra '+left+' giorni';
+}
 
 function cycleRow(iso){
   const acts=cycleActions(st.cycles,iso,todayIso);
@@ -1045,10 +1055,10 @@ async function refreshQuiet(){
 
 function tabs(){
   const cur=st.page==='settings'?'settings':st.page==='stats'?'stats':st.page==='ideas'?'ideas':st.page==='search'?'':'cal';
-  const b=(id,act,svg,label,dot)=>'<button class="tab" data-act="'+act+'" aria-current="'+(cur===id)+'"><i class="pi">'+svg+'</i>'+(dot?'<i class="dot"></i>':'')+'<span>'+label+'</span></button>';
+  const b=(id,act,svg,label,dot)=>'<button class="tab" data-act="'+act+'" aria-current="'+(cur===id)+'">'+svg+(dot?'<i class="dot"></i>':'')+'<span>'+label+'</span></button>';
   const open=st.menu||st.sheet==='places'||st.sheet==='add'||st.sheet==='ask'||st.sheet==='idea';
   const plus='<button class="plus'+(open?' x':'')+'" data-act="plus" aria-expanded="'+st.menu+'" aria-label="'+(st.menu?'Chiudi il menu':open?'Chiudi':'Aggiungi')+'"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>';
-  return '<nav class="tabs full" aria-label="Sezioni">'+b('cal','tab-cal',CAL,'Calendario',false)+b('ideas','ideas',BULB,'Idee',false)+plus+b('stats','stats',BARS,'Statistiche',recapPending())+b('settings','settings',GEAR,'Impostazioni',false)+'</nav>';
+  return '<nav class="tabs full" aria-label="Sezioni"><span class="nav-cap" aria-hidden="true"></span>'+b('cal','tab-cal',CAL,'Calendario',false)+b('ideas','ideas',BULB,'Idee',false)+plus+b('stats','stats',BARS,'Statistiche',recapPending())+b('settings','settings',GEAR,'Impostazioni',false)+'</nav>';
 }
 
 const menuBack=()=>st.menu?'<div class="amb" data-act="plus-close"></div>':'';
@@ -1173,7 +1183,7 @@ function calParts(){
   const todayN=st.events.filter(e=>e.event_date===todayIso).length;
   const line=away
     ?'<b>'+stats.total+'</b> atti<em>·</em><b>'+stats.activeDays+'</b> giorni attivi'
-    :'<span class="td"><b class="g">Oggi</b> '+wdName+' '+td+'<em>·</em>'+(todayN?'segnato'+(todayN>1?' ('+todayN+')':''):'niente ancora')+'</span><span class="pill" style="--cc:var(--c-'+lastType+')" aria-label="Ultima volta: '+lastType+', '+ago+'">'+icon(lastType,'sm')+'<b>'+ago+'</b></span>';
+    :'<span class="td"><b class="g">Oggi</b> '+wdName+' '+td+'<em>·</em>'+(cycleSoon()||(todayN?'segnato'+(todayN>1?' ('+todayN+')':''):'niente ancora'))+'</span><span class="pill" style="--cc:var(--c-'+lastType+')" aria-label="Ultima volta: '+lastType+', '+ago+'">'+icon(lastType,'sm')+'<b>'+ago+'</b></span>';
   P.push(['stats',(sk?'<p class="tl" aria-hidden="true"><i class="sk sk-tl"></i></p>':'<p class="tl'+(away?'':' tl-pill')+'">'+line+'</p>')]);
   P.push(['filters',(sk?skFilters():'<div class="filters" role="group" aria-label="Filtra per tipo"><button class="fl" data-act="filter" data-v="" aria-pressed="'+(st.filter===null)+'" aria-label="Tutti, '+stats.total+'">Tutti</button>'
     +TYPES.map(t=>'<button class="fl" style="--cc:var(--c-'+t+')" data-act="filter" data-v="'+t+'" aria-pressed="'+(st.filter===t)+'" aria-label="'+t+', '+stats.counts[t]+'">'+icon(t,'sm')+'</button>').join('')+'</div>')]);
@@ -1339,12 +1349,10 @@ function renderApp(){
     shownMonth=mKey;
   }
   root.querySelectorAll('.gm-s').forEach(e=>{if(!e._s){e._s=1;e.scrollLeft=e.scrollWidth;}});
-  const wasX=!!phone.querySelector(':scope > .tabs .plus.x');
-  sync(phone,[['amb',menuBack()],['tabs',tabs()],['menu',menuHtml()]],main);
+  sync(phone,[['amb',menuBack()],['menu',menuHtml()]],main);
+  navSync(phone);
   const tb=phone.querySelector(':scope > .tabs');
-  if(tb) phone.style.setProperty('--tabh',tb.offsetHeight+'px');
-  if(tb&&changed) tb.classList.add('go');
-  if(tb&&!wasX) tb.classList.add('spin');
+  phone.style.setProperty('--tabh',phone.classList.contains('locked')?'0px':(phone.clientHeight-tb.offsetTop)+'px');
   root.querySelectorAll('.cell.sel').forEach(c=>c.classList.remove('sel'));
   const open=(page==='cal'&&(st.sheet==='add'||st.sheet==='ask')&&st.sel)||(st.sheet==='idea'&&!!st.idea)||st.sheet==='places';
   if(page!=='stats') st.story=null;
@@ -1411,6 +1419,30 @@ function hideSplash(){
   if(!sp||sp.classList.contains('out')) return;
   sp.classList.add('out');
   setTimeout(()=>sp.remove(),300);
+}
+
+let placeCap=null;
+
+function navSync(phone){
+  const fresh=mk(tabs());
+  let nav=phone.querySelector(':scope > .tabs');
+  if(!nav){
+    phone.appendChild(fresh);
+    placeCap=bindCapsule(fresh);
+    nav=fresh;
+  }else{
+    const old=[...nav.querySelectorAll(':scope > button')];
+    [...fresh.querySelectorAll(':scope > button')].forEach((b,i)=>{
+      const o=old[i];
+      for(const a of ['class','aria-current','aria-label','aria-expanded']){
+        if(b.hasAttribute(a)&&o.getAttribute(a)!==b.getAttribute(a)) o.setAttribute(a,b.getAttribute(a));
+      }
+      const dot=o.querySelector('.dot');
+      if(b.querySelector('.dot')&&!dot) o.appendChild(b.querySelector('.dot'));
+      else if(!b.querySelector('.dot')&&dot) dot.remove();
+    });
+  }
+  requestAnimationFrame(placeCap);
 }
 
 function render(){

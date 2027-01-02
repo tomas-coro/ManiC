@@ -1,4 +1,4 @@
-const FILES=['app.js','style.css','pin.js','logic.js','recap.js','api.js','icons.js','cache.js','places.js','cycle.js'];
+const FILES=['app.js','style.css','pin.js','logic.js','recap.js','api.js','icons.js','cache.js','places.js','cycle.js','nav.js'];
 
 export async function fetchSignature(fetcher=fetch){
   const parts=await Promise.all(FILES.map(async f=>{
