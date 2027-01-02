@@ -358,7 +358,7 @@ function askPanel(){
 
 function cameCards(events){
   const r=cameStats(events);
-  const big=c=>'<span class="big">'+c.yes+'<small>'+(c.total===1?'sessione':'sessioni')+' su '+c.total+'</small></span>';
+  const big=c=>'<span class="came-big">'+c.yes+'<small>'+(c.total===1?'sessione':'sessioni')+' su '+c.total+'</small></span>';
   if(!r.p1.total&&!r.p2.total) return '<div class="s-card"><div class="lab">'+cameLabel(1)+'</div><p class="empty">Rispondi Sì o No dopo aver salvato e qui compare il conto.</p></div>';
   let h='';
   if(r.p1.total){
