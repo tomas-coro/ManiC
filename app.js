@@ -2,6 +2,7 @@ import {periodRecap,recapPeriods,dueRecaps,ideasRecap,TYPES,MESI,GIORNI,DOW,isoD
 import {SPRITE} from './icons.js';
 import {recapCards,recapEntry,recapRows,storyOpen,recapStoryInner} from './recap.js';
 import * as api from './api.js';
+import {addDays as plusDays,coveredDays,cycleAt,cycleActions,needsEnd,estimate,cycleStats} from './cycle.js';
 import {placeLine,placePill,placePicker,placeEditor,placeCard} from './places.js';
 import {fetchSignature,shortVersion} from './update.js';
 import {saveCache,loadCache,clearCache} from './cache.js';
@@ -61,6 +62,7 @@ const st={
   sheet:null,
   steps:[],
   places:[],
+  cycles:[],
   placeOpen:null,
   placeEdit:null,
   placeAll:false,
@@ -307,12 +309,69 @@ function sessionHtml(s){
   return '<div class="ss">'+(many?'<div class="ss-h">Sessione · '+s.items.length+' atti</div>':'')+s.items.map((e,i)=>evItem(e,many?i+1:0,!many)).join('')+note+cameRows(s,'cm')+'</div>';
 }
 
+const DROP='<svg class="cyc-drop" viewBox="0 0 10 13" aria-hidden="true"><path d="M5 0C7.5 3.8 10 6 10 8.4A5 4.6 0 0 1 0 8.4C0 6 2.5 3.8 5 0Z"/></svg>';
+const CYC_LABEL={new:'Inizia questo giorno',end:'Finito questo giorno',start:'L\'inizio è qui',del:'Elimina'};
+
+function cycleRow(iso){
+  const acts=cycleActions(st.cycles,iso,todayIso);
+  const hit=cycleAt(st.cycles,iso,todayIso);
+  const guess=!hit&&estimate(st.cycles,todayIso)?.days.includes(iso);
+  if(!acts.length&&!guess) return '';
+  const text=hit?'Ciclo, giorno '+hit.day:guess?'Ciclo previsto':'Ciclo';
+  const off=st.offline||st.busy?' disabled':'';
+  return '<div class="cyc-row'+(hit?' on':guess?' guess':'')+'">'+DROP+'<b>'+text+'</b>'+acts.map(a=>'<button data-act="cyc" data-k="'+a.kind+'" data-id="'+(a.id||'')+'"'+off+'>'+CYC_LABEL[a.kind]+'</button>').join('')+'</div>';
+}
+
+function cycleAsk(){
+  const c=needsEnd(st.cycles,todayIso);
+  if(!c||st.offline) return '';
+  const next=st.cycles.map(x=>x.start_date).filter(d=>d>c.start_date).sort()[0];
+  const max=next&&plusDays(next,-1)<todayIso?plusDays(next,-1):todayIso;
+  const guess=plusDays(c.start_date,4);
+  return '<div class="cyc-ask">'+DROP+'<span>Quando è finito il ciclo iniziato il '+ideaDate(c.start_date)+'?</span><div class="cyc-ask-f"><input type="date" id="cyc-date" data-act="cyc-date" min="'+c.start_date+'" max="'+max+'" value="'+(guess<max?guess:max)+'" aria-label="Giorno di fine del ciclo"><button data-act="cyc-save" data-id="'+c.id+'"'+(st.busy?' disabled':'')+'>Salva</button></div></div>';
+}
+
+function cycleCard(){
+  const s=cycleStats(st.all,st.cycles,todayIso);
+  if(!s) return '';
+  const per=(n,d)=>d?(n/d).toFixed(2).replace('.',','):'-';
+  const next=estimate(st.cycles,todayIso);
+  const rows=s.types.map(t=>'<tr><th scope="row">'+icon(t.type,'sm')+t.type+'</th><td><b>'+per(t.inN,s.inDays)+'</b><small>'+t.inN+'</small></td><td><b>'+per(t.outN,s.outDays)+'</b><small>'+t.outN+'</small></td></tr>').join('');
+  return '<div class="s-card"><div class="lab">Ciclo <span class="sub">dal '+ideaDate(s.from)+'</span></div>'
+    +(rows?'<table class="cyc-tab"><thead><tr><td></td><th scope="col">Durante<small>'+s.inDays+(s.inDays===1?' giorno':' giorni')+'</small></th><th scope="col">Fuori<small>'+s.outDays+(s.outDays===1?' giorno':' giorni')+'</small></th></tr></thead><tbody>'+rows+'</tbody></table><p class="cyc-note">Media di atti al giorno; sotto, quanti in tutto.</p>':'<p class="cyc-note">Ancora nessun atto da quando segnate il ciclo.</p>')
+    +(next?'<p class="cyc-note">'+(next.start>todayIso?'Prossimo stimato: intorno al ':'Era previsto intorno al ')+ideaDate(next.start)+'.</p>':'')+'</div>';
+}
+
+async function cycleDo(kind,id,iso){
+  if(st.offline) throw new Error(OFFLINE_MSG);
+  if(st.busy||iso>todayIso) return;
+  st.busy=true;
+  try{
+    if(kind==='new'){
+      st.cycles.push(await api.addCycle({couple_id:st.me.couple_id,start_date:iso}));
+      toast('Ciclo segnato');
+    }else if(kind==='del'){
+      const old=st.cycles.find(c=>c.id===id);
+      await api.removeCycle(id);
+      st.cycles=st.cycles.filter(c=>c.id!==id);
+      toast('Ciclo eliminato',{cycle:old});
+    }else{
+      const row=await api.updateCycle(id,kind==='end'?{end_date:iso}:{start_date:iso});
+      st.cycles=st.cycles.map(c=>c.id===id?row:c);
+      toast(kind==='end'?'Fine segnata':'Inizio spostato');
+    }
+    persist();
+  }finally{
+    st.busy=false;
+  }
+}
+
 function detail(){
   const iso=st.sel;
   const list=dayEvents(iso);
   const lock=st.offline||iso>todayIso?' disabled':'';
   const sub=list.length?list.length+(list.length===1?' atto':' atti'):'Niente ancora';
-  let h='<section class="det"><div class="det-hd"><h2>'+dateTitle(iso)+'</h2><small>'+sub+'</small></div>';
+  let h='<section class="det"><div class="det-hd"><h2>'+dateTitle(iso)+'</h2><small>'+sub+'</small></div>'+cycleRow(iso);
   MOMENTS.forEach(m=>{
     const li=list.filter(e=>e.moment===m.k);
     h+='<div class="fb'+(li.length?'':' empty')+'"><div class="fh"><span class="th">'+MIC[m.k]+'</span><b>'+m.label+'</b><small>'+m.range+'</small><span class="sp"></span>'+(li.length?'<span class="ct">'+li.length+'</span>':'')+'<button class="fp" data-act="addin" data-v="'+m.k+'" aria-label="Aggiungi in '+m.label.toLowerCase()+'"'+lock+'>+</button></div>'+groupSessions(li).map(sessionHtml).join('')+'</div>';
@@ -675,6 +734,7 @@ function monthView(list){
   h+=splitCard('Tipi',cur.counts);
   h+=cameCards(st.all.filter(e=>monthKey(e.event_date)===sel));
   h+=placeCard(st.all.filter(e=>monthKey(e.event_date)===sel),st.places,names(),st.placeStat);
+  h+=cycleCard();
   h+='<div class="s-card"><div class="lab">Giorni</div>'+dayCells(cur.y,cur.m,st.statsDay)+'</div>';
   const bal=balHtml(cur.counts);
   if(bal) h+='<div class="s-card"><div class="lab">Bilancio del mese</div>'+bal+'</div>';
@@ -700,6 +760,7 @@ function allView(list){
   h+=splitCard('Totali',tot.counts);
   h+=cameCards(st.all);
   h+=placeCard(st.all,st.places,names(),st.placeStat);
+  h+=cycleCard();
   const bal=balHtml(tot.counts);
   if(bal) h+='<div class="s-card"><div class="lab">Bilancio da sempre</div>'+bal+'</div>';
   h+=momentHtml(momentCounts(st.all,null));
@@ -902,7 +963,7 @@ function ideasHead(){
 function quickIdea(){
   if(!st.ideas) return '';
   const ph=st.ideaF?'Nuova idea in '+st.ideaF:'Scrivi un\'idea e premi invio';
-  return '<div class="qaw"><div class="qa"><input id="qi" type="text" maxlength="60" data-act="qi" placeholder="'+esc(ph)+'" autocomplete="off" enterkeyhint="done" aria-label="Nuova idea"><button data-act="qi-add" aria-label="Aggiungi idea" disabled><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div></div>';
+  return '<div class="qaw"><div class="qa"><input id="qi" type="text" maxlength="60" data-act="qi" placeholder="'+esc(ph)+'" autocomplete="off" enterkeyhint="done" aria-label="Nuova idea"><button data-act="qi-add" aria-label="Aggiungi idea" disabled><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div><button class="qa-full" data-act="plus-idea-full">Idea completa, con emoji e nota</button></div>';
 }
 
 function ideasParts(){
@@ -972,9 +1033,9 @@ async function refreshQuiet(){
   const y=st.y,m=st.m;
   try{
     const {from,to}=monthRange(y,m);
-    const [events,all,places]=await Promise.all([api.loadEvents(from,to),api.loadAllEvents(),api.loadPlaces()]);
+    const [events,all,places,cycles]=await Promise.all([api.loadEvents(from,to),api.loadAllEvents(),api.loadPlaces(),api.loadCycles()]);
     if(y!==st.y||m!==st.m||!st.session) return;
-    st.events=events;st.all=all;st.places=places;st.syncAt=Date.now();
+    st.events=events;st.all=all;st.places=places;st.cycles=cycles;st.syncAt=Date.now();
     persist();
     if(st.screen==='app') render();
   }catch(e){
@@ -997,7 +1058,7 @@ const MENU_RING='<svg class="crn-r" viewBox="0 0 100 100" aria-hidden="true"><ci
 const MENU=[
   ['quick','atto','Atto','Segna un atto','<path d="M12 20.5S3.5 15.2 3.5 9.2A4.6 4.6 0 0 1 12 6.7a4.6 4.6 0 0 1 8.5 2.5c0 6-8.5 11.3-8.5 11.3z" fill="currentColor" stroke="none"/>'],
   ['plus-idea','idea','Idea','Nuova idea','<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.3 1 2.1h5c0-.8.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>'],
-  ['plus-idea-full','full','Idea completa','Idea completa con emoji, nota e cartelle','<path d="M5 4h10l4 4v12H5z"/><path d="M15 4v4h4M8 13h8M8 17h5"/>']
+  ['plus-cycle','cycle','Ciclo','Segna il ciclo','<path d="M12 3s6.5 7 6.5 11.5a6.5 6.5 0 0 1-13 0C5.5 10 12 3 12 3z" fill="currentColor" stroke="none"/>']
 ];
 
 function menuHtml(){
@@ -1105,7 +1166,7 @@ function calParts(){
   const lastType=st.filter||'sesso';
   const ago=st.all?agoLabel(daysSince(lastOf(lastType),todayIso)):'...';
   const away=st.y!==now.getFullYear()||st.m!==now.getMonth();
-  const P=[['hd','<div class="hd">'+wm()+'<span class="hd-r"><span class="dchip" aria-label="'+daysTogether(since(),todayIso)+' giorni insieme">'+HEART+'<b>'+daysTogether(since(),todayIso)+'</b><small>giorni</small></span>'+'<span class="hpill"><button class="gear" data-act="search" aria-label="Cerca nelle note">'+LENS+'</button></span></span></div>'],['banner',banner()],['offline',offlineBar()],['retry',retryBar()]];
+  const P=[['hd','<div class="hd">'+wm()+'<span class="hd-r"><span class="dchip" aria-label="'+daysTogether(since(),todayIso)+' giorni insieme">'+HEART+'<b>'+daysTogether(since(),todayIso)+'</b><small>giorni</small></span>'+'<span class="hpill"><button class="gear" data-act="search" aria-label="Cerca nelle note">'+LENS+'</button></span></span></div>'],['banner',banner()],['offline',offlineBar()],['retry',retryBar()],['cyc-ask',cycleAsk()]];
   P.push(['mnav','<div class="mnav"><button data-act="prev" aria-label="Mese precedente">‹</button><h1>'+MESI[st.m]+' <i>'+st.y+'</i></h1>'+(away?'<button class="today-btn" data-act="today">Oggi</button>':'')+'<button data-act="next" aria-label="Mese successivo">›</button></div>']);
   const [ty,tm,td]=todayIso.split('-').map(Number);
   const wdName=DOW_FULL[(new Date(ty,tm-1,td).getDay()+6)%7].toLowerCase();
@@ -1119,13 +1180,16 @@ function calParts(){
   P.push(['dow','<div class="dow">'+DOW.map(d=>'<span>'+d+'</span>').join('')+'</div>']);
   let h='<div class="grid" style="--rows:'+Math.ceil((offset+days)/7)+'">';
   for(let i=0;i<offset;i++) h+='<span class="cell pad"></span>';
+  const cycDays=coveredDays(st.cycles,todayIso);
+  const guessDays=estimate(st.cycles,todayIso)?.days||[];
   for(let d=1;d<=days&&!sk;d++){
     const id=isoDate(st.y,st.m,d);
     const types=typesOnDay(st.events,id);
     const cnt=countsOnDay(st.events,id);
     const dim=st.filter&&types.length&&!types.includes(st.filter);
     const cls=(types.length?' has':'')+(id===todayIso?' today':'')+(id>todayIso?' fut':'')+(dim?' dim':'');
-    h+='<button class="cell'+cls+'" data-act="day" data-iso="'+id+'" aria-label="'+d+' '+MESI[st.m]+(types.length?': '+types.map(t=>t+(cnt[t]>1?' x'+cnt[t]:'')).join(', '):'')+'">'+(types.length?coinHtml(id):'')+'<span class="num">'+d+'</span></button>';
+    const drop=cycDays.has(id)?'on':guessDays.includes(id)?'guess':'';
+    h+='<button class="cell'+cls+'" data-act="day" data-iso="'+id+'" aria-label="'+d+' '+MESI[st.m]+(types.length?': '+types.map(t=>t+(cnt[t]>1?' x'+cnt[t]:'')).join(', '):'')+(drop==='on'?', ciclo':drop?', ciclo previsto':'')+'">'+(drop?DROP.replace('cyc-drop','cyc-drop '+drop):'')+(types.length?coinHtml(id):'')+'<span class="num">'+d+'</span></button>';
   }
   if(sk) for(let d=1;d<=days;d++) h+='<span class="cell sk-cell"><span class="num">'+d+'</span><span class="sk sk-ic"></span></span>';
   h+='</div>';
@@ -1377,7 +1441,7 @@ function lastOf(type){
 }
 
 function persist(){
-  if(st.me&&st.all&&st.session) saveCache(localStorage,{uid:st.session.user.id,me:st.me,places:st.places,members:st.members,all:st.all,since:st.since,at:st.syncAt});
+  if(st.me&&st.all&&st.session) saveCache(localStorage,{uid:st.session.user.id,me:st.me,places:st.places,cycles:st.cycles,members:st.members,all:st.all,since:st.since,at:st.syncAt});
 }
 
 function goOffline(){
@@ -1415,9 +1479,9 @@ async function loadAll(){
       st.since=await api.loadSince();
     }
     const {from,to}=monthRange(st.y,st.m);
-    const [events,places]=await Promise.all([api.loadEvents(from,to),api.loadPlaces()]);
+    const [events,places,cycles]=await Promise.all([api.loadEvents(from,to),api.loadPlaces(),api.loadCycles()]);
     if(gen!==st.gen) return;
-    st.events=events;st.places=places;
+    st.events=events;st.places=places;st.cycles=cycles;
     st.offline=false;st.fromCache=false;st.syncAt=Date.now();
   }catch(e){
     console.warn('caricamento dati non riuscito',e);
@@ -1459,7 +1523,7 @@ async function enterApp(){
   st.error='';
   const c=loadCache(localStorage,st.session.user.id);
   if(c){
-    Object.assign(st,{me:c.me,places:c.places||[],members:c.members,all:c.all,since:c.since||null,syncAt:c.at,fromCache:true});
+    Object.assign(st,{me:c.me,places:c.places||[],cycles:c.cycles||[],members:c.members,all:c.all,since:c.since||null,syncAt:c.at,fromCache:true});
     st.events=monthFromAll();
   }
   render();
@@ -1556,7 +1620,7 @@ async function signOutNow(){
   localStorage.removeItem('manic-pin-len');
   clearFails(localStorage);
   allGen++;
-  Object.assign(st,{screen:'login',session:null,offline:false,fromCache:false,syncAt:null,places:[],placeStat:null,members:[],me:null,events:[],all:null,allErr:'',allLoading:false,page:null,editName:null,since:null,editSince:false,pwOpen:false,statsView:'mese',statsMo:null,statsDay:null,heatF:null,heatMo:null,recapSeen:null,story:null,sheet:null,pin:'',pinFirst:'',pinBusy:false,forgot:false,error:''});
+  Object.assign(st,{screen:'login',session:null,offline:false,fromCache:false,syncAt:null,places:[],cycles:[],placeStat:null,members:[],me:null,events:[],all:null,allErr:'',allLoading:false,page:null,editName:null,since:null,editSince:false,pwOpen:false,statsView:'mese',statsMo:null,statsDay:null,heatF:null,heatMo:null,recapSeen:null,story:null,sheet:null,pin:'',pinFirst:'',pinBusy:false,forgot:false,error:''});
 }
 
 function autoMom(){
@@ -1625,7 +1689,7 @@ async function exportBackup(){
     await loadStats();
     if(!st.all) throw new Error(st.allErr||'Dati non ancora caricati');
   }
-  const data={app:'ManiC',exportedAt:new Date().toISOString(),togetherSince:since(),places:st.places.map(p=>({id:p.id,name:p.name,owners:p.owners,archived:p.archived})),members:st.members.map(m=>({slot:m.slot,name:m.display_name})),events:st.all.slice().sort((a,b)=>a.event_date<b.event_date?-1:a.event_date>b.event_date?1:0).map(e=>({date:e.event_date,type:e.type,who:e.who,placeId:e.place_id||null,placeWho:e.place_who||null,placeNote:e.place_note||'',moment:e.moment||null,note:e.note||'',session:e.session_id||null,order:e.seq??null,camePartner1:e.came_p1??null,camePartner2:e.came_p2??null}))};
+  const data={app:'ManiC',exportedAt:new Date().toISOString(),togetherSince:since(),cycles:st.cycles.map(c=>({start:c.start_date,end:c.end_date})),places:st.places.map(p=>({id:p.id,name:p.name,owners:p.owners,archived:p.archived})),members:st.members.map(m=>({slot:m.slot,name:m.display_name})),events:st.all.slice().sort((a,b)=>a.event_date<b.event_date?-1:a.event_date>b.event_date?1:0).map(e=>({date:e.event_date,type:e.type,who:e.who,placeId:e.place_id||null,placeWho:e.place_who||null,placeNote:e.place_note||'',moment:e.moment||null,note:e.note||'',session:e.session_id||null,order:e.seq??null,camePartner1:e.came_p1??null,camePartner2:e.came_p2??null}))};
   const name='manic-backup-'+todayIso+'.json';
   const file=new File([JSON.stringify(data,null,2)],name,{type:'application/json'});
   if(navigator.canShare&&navigator.canShare({files:[file]})){
@@ -1647,7 +1711,7 @@ async function exportBackup(){
 }
 
 async function handle(act,t){
-  if(st.menu&&!['plus','quick','plus-idea'].includes(act)) st.menu=false;
+  if(st.menu&&!['plus','quick','plus-idea','plus-cycle'].includes(act)) st.menu=false;
   if(act==='pin-digit'){
     if(st.pinBusy||lockLeft(localStorage,Date.now())>0) return;
     const max=pinLen()||6;
@@ -1703,6 +1767,20 @@ async function handle(act,t){
     st.menu=false;st.page='ideas';st.sheet=null;st.error='';st.focusQa=true;
     loadFolders();
     if(!st.ideas) await loadIdeas(false);
+  }
+  else if(act==='plus-cycle'){
+    if(!st.me) return;
+    tick();
+    const moved=st.y!==now.getFullYear()||st.m!==now.getMonth();
+    st.menu=false;st.page=null;st.sheet=null;st.error='';st.open=null;
+    st.y=now.getFullYear();st.m=now.getMonth();st.sel=todayIso;st.showDet=true;
+    if(moved) loadAll();
+  }
+  else if(act==='cyc'){await cycleDo(t.dataset.k,t.dataset.id,st.sel);}
+  else if(act==='cyc-save'){
+    const inp=root.querySelector('#cyc-date');
+    if(!inp||!inp.value||inp.value<inp.min||inp.value>inp.max) throw new Error('Scegli un giorno tra l\'inizio del ciclo e oggi');
+    await cycleDo('end',t.dataset.id,inp.value);
   }
   else if(act==='plus-idea-full'){
     if(!st.me) return;
@@ -1825,7 +1903,7 @@ async function handle(act,t){
     st.addTouched=true;
     st.addMom=st.addMom===t.dataset.v?null:t.dataset.v;
   }
-  else if(st.offline&&(act==='idea-save'||act==='qi-add'||act==='idea-done'||act==='idea-del'||act==='save'||act==='del'||act==='save-name'||act==='save-since'||act==='save-pw'||act==='emom'||act==='came'||act==='undo'||act==='pl-add'||act==='pl-del'||act==='pl-own')){
+  else if(st.offline&&(act==='idea-save'||act==='qi-add'||act==='idea-done'||act==='idea-del'||act==='save'||act==='del'||act==='save-name'||act==='save-since'||act==='save-pw'||act==='emom'||act==='came'||act==='undo'||act==='pl-add'||act==='pl-del'||act==='pl-own'||act==='cyc'||act==='cyc-save')){
     showError(new Error(OFFLINE_MSG));
     return;
   }
@@ -1983,7 +2061,12 @@ async function handle(act,t){
     const ev=st.undo;
     if(!ev) return;
     hideToast();
-    if(ev.placeId){
+    if(ev.cycle){
+      const c=ev.cycle;
+      st.cycles.push(await api.addCycle({couple_id:c.couple_id,start_date:c.start_date,end_date:c.end_date}));
+      persist();
+      toast('Ripristinato');
+    }else if(ev.placeId){
       await savePlace(ev.placeId,{archived:false});
       toast('Luogo ripristinato');
     }else if(ev.revert){
@@ -2076,7 +2159,7 @@ root.addEventListener('click',async e=>{
     st.open=null;render();return;
   }
   const t=e.target.closest('[data-act]');
-  if(!t||['note','datepick','q','qi','it-t','it-n','it-d','it-emo','pl-new-name'].includes(t.dataset.act)||/^pl[an]-/.test(t.dataset.act)) return;
+  if(!t||['note','datepick','cyc-date','q','qi','it-t','it-n','it-d','it-emo','pl-new-name'].includes(t.dataset.act)||/^pl[an]-/.test(t.dataset.act)) return;
   try{await handle(t.dataset.act,t);}catch(err){showError(err);}
 },true);
 

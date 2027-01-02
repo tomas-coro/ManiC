@@ -62,6 +62,33 @@ export async function updatePlace(id,patch){
   return data[0];
 }
 
+const CYCLE_COLS='id,couple_id,start_date,end_date';
+
+export async function loadCycles(){
+  const {data,error}=await sb.from('cycles').select(CYCLE_COLS).order('start_date');
+  fail(error,'Impossibile caricare il ciclo');
+  return data;
+}
+
+export async function addCycle(row){
+  const {data,error}=await sb.from('cycles').insert(row).select(CYCLE_COLS);
+  fail(error,'Ciclo non salvato');
+  return data[0];
+}
+
+export async function updateCycle(id,patch){
+  const {data,error}=await sb.from('cycles').update(patch).eq('id',id).select(CYCLE_COLS);
+  fail(error,'Ciclo non salvato');
+  if(!data.length) throw new Error('Ciclo non salvato: non trovato');
+  return data[0];
+}
+
+export async function removeCycle(id){
+  const {data,error}=await sb.from('cycles').delete().eq('id',id).select('id');
+  fail(error,'Ciclo non eliminato');
+  if(!data.length) throw new Error('Ciclo non eliminato: non trovato');
+}
+
 export async function loadEvents(from,to){
   const {data,error}=await sb.from('events').select(EVENT_COLS).gte('event_date',from).lt('event_date',to).order('created_at');
   fail(error,'Impossibile caricare gli eventi');
@@ -173,6 +200,7 @@ export function subscribeLive(onEvents,onIdeas){
   live=sb.channel('couple-live')
     .on('postgres_changes',{event:'*',schema:'public',table:'events'},onEvents)
     .on('postgres_changes',{event:'*',schema:'public',table:'ideas'},onIdeas)
+    .on('postgres_changes',{event:'*',schema:'public',table:'cycles'},onEvents)
     .subscribe(status=>{
       if(status==='CHANNEL_ERROR'||status==='TIMED_OUT') console.warn('aggiornamento in tempo reale non attivo:',status);
     });
