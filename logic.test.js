@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {TYPES,pad,isoDate,flowOf,balance,monthKey,monthsStats,prevMonthKey,deltas,prevOf,daysTogether,togetherLabel,monthGrid,monthRange,typesOnDay,countsOnDay,monthStats,daysSince,agoLabel,whoLabel,whoFromChoice,MOMENTS,fasciaOf,whoOf,heatMap,weekdayCounts,records,momentCounts,searchNotes,searchIdeas,IDEA_CATS,IDEA_EMOJI,splitIdeas,lastEmoji,ideaFolders,pipFill,cleanFolderPrefs,folderOrder,reorderCats,arrangeFolders,groupSessions,cameStats,emptyPlace,stepPlaces,removeStep,pickPlace,pickWho,placeFields,placeLabel,placeStats,placeAllDefault,placeTargets} from './logic.js';
+import {TYPES,pad,isoDate,flowOf,balance,monthKey,monthsStats,prevMonthKey,deltas,prevOf,daysTogether,togetherLabel,monthGrid,monthRange,typesOnDay,countsOnDay,monthStats,daysSince,agoLabel,whoLabel,whoFromChoice,MOMENTS,fasciaOf,whoOf,heatMap,weekdayCounts,records,momentCounts,searchNotes,searchIdeas,IDEA_CATS,IDEA_EMOJI,splitIdeas,lastEmoji,ideaFolders,pipFill,cleanFolderPrefs,folderOrder,reorderCats,arrangeFolders,groupSessions,cameStats,emptyPlace,stepPlaces,removeStep,pickPlace,pickWho,placeFields,placeLabel,placeStats,placeAllDefault,placeTargets,coinOf,ringSegments} from './logic.js';
 
 test('pad aggiunge lo zero',()=>{
   assert.equal(pad(3),'03');
@@ -622,4 +622,36 @@ test('placeTargets dice quali atti vanno aggiornati',()=>{
   assert.deepEqual(placeTargets(rows,'a',letto,true),['b','c']);
   assert.deepEqual(placeTargets(rows,'a',letto,false),[]);
   assert.deepEqual(placeTargets(rows,'b',letto,false),['b']);
+});
+
+const dayOf=(...types)=>types.map(type=>({event_date:'2027-01-02',type}));
+
+test('coinOf: atto singolo e tipo ripetuto',()=>{
+  assert.deepEqual(coinOf(dayOf('sesso'),'2027-01-02',null).items,[{type:'sesso',n:1}]);
+  const c=coinOf(dayOf('sesso','sesso'),'2027-01-02',null);
+  assert.deepEqual(c.items,[{type:'sesso',n:2}]);
+  assert.equal(c.acts.length,2);
+});
+
+test('coinOf: quattro tipi interi, cinque diventano tre più due',()=>{
+  const four=coinOf(dayOf('sesso','pompino','leccata','anale'),'2027-01-02',null);
+  assert.equal(four.items.length,4);
+  assert.equal(four.more,0);
+  const five=coinOf(dayOf('sesso','pompino','leccata','anale','ditalini'),'2027-01-02',null);
+  assert.equal(five.items.length,3);
+  assert.equal(five.more,2);
+  assert.equal(five.acts.length,5);
+});
+
+test('coinOf: il filtro conta solo quel tipo, se il giorno non lo ha resta tutto',()=>{
+  const ev=dayOf('sesso','sesso','leccata');
+  assert.deepEqual(coinOf(ev,'2027-01-02','sesso').acts,['sesso','sesso']);
+  assert.deepEqual(coinOf(ev,'2027-01-02','anale').types,['sesso','leccata']);
+  assert.deepEqual(coinOf(ev,'2027-01-03',null).types,[]);
+});
+
+test('ringSegments: un arco intero, e mai negativo con tanti atti',()=>{
+  assert.equal(ringSegments(1,25)[0].rest,0);
+  assert.equal(ringSegments(3,25).length,3);
+  assert.ok(ringSegments(40,25).every(s=>s.dash>0));
 });

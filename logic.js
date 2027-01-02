@@ -590,3 +590,23 @@ export function placeAllDefault(rows,id){
 export function placeTargets(rows,id,place,all){
   return rows.filter(r=>(all||r.id===id)&&!samePlace(placeFields(r),place)).map(r=>r.id);
 }
+
+export function coinOf(events,iso,filter){
+  const day=countsOnDay(events,iso);
+  const only=filter&&day[filter]?filter:null;
+  const types=TYPES.filter(t=>day[t]&&(!only||t===only));
+  const shown=types.length>4?types.slice(0,3):types;
+  return {
+    types,
+    items:shown.map(t=>({type:t,n:day[t]})),
+    more:types.length-shown.length,
+    acts:types.flatMap(t=>Array(day[t]).fill(t))
+  };
+}
+
+export function ringSegments(count,radius){
+  const length=2*Math.PI*radius;
+  const step=length/count;
+  const gap=count>1?Math.min(6,step*.35):0;
+  return Array.from({length:count},(_,i)=>({dash:step-gap,rest:length-step+gap,offset:-step*i}));
+}

@@ -1,4 +1,4 @@
-import {periodRecap,recapPeriods,dueRecaps,ideasRecap,TYPES,MESI,GIORNI,DOW,isoDate,monthGrid,monthRange,typesOnDay,countsOnDay,monthStats,daysSince,agoLabel,flowOf,MOMENTS,fasciaOf,whoOf,TOGETHER_SINCE,balance,monthKey,monthsStats,prevMonthKey,prevOf,daysTogether,togetherLabel,heatMap,weekdayCounts,records,momentCounts,searchNotes,IDEA_CATS,IDEA_EMOJI,splitIdeas,lastEmoji,ideaFolders,pipFill,cleanFolderPrefs,folderOrder,reorderCats,arrangeFolders,emptyPlace,stepPlaces,removeStep,pickPlace,pickWho,placeFields,searchIdeas,groupSessions,cameStats,HIS_ACTS,placeAllDefault,placeTargets} from './logic.js';
+import {periodRecap,recapPeriods,dueRecaps,ideasRecap,TYPES,MESI,GIORNI,DOW,isoDate,monthGrid,monthRange,typesOnDay,countsOnDay,monthStats,daysSince,agoLabel,flowOf,MOMENTS,fasciaOf,whoOf,TOGETHER_SINCE,balance,monthKey,monthsStats,prevMonthKey,prevOf,daysTogether,togetherLabel,heatMap,weekdayCounts,records,momentCounts,searchNotes,IDEA_CATS,IDEA_EMOJI,splitIdeas,lastEmoji,ideaFolders,pipFill,cleanFolderPrefs,folderOrder,reorderCats,arrangeFolders,emptyPlace,stepPlaces,removeStep,pickPlace,pickWho,placeFields,searchIdeas,groupSessions,cameStats,HIS_ACTS,placeAllDefault,placeTargets,coinOf,ringSegments} from './logic.js';
 import {SPRITE} from './icons.js';
 import {recapCards,recapEntry,recapRows,storyOpen,recapStoryInner} from './recap.js';
 import * as api from './api.js';
@@ -27,7 +27,9 @@ function setPref(k,v){
 
 function tick(){
   now=new Date();
+  const before=todayIso;
   todayIso=isoDate(now.getFullYear(),now.getMonth(),now.getDate());
+  if(st.sel===before) st.sel=todayIso;
 }
 
 const st={
@@ -55,7 +57,7 @@ const st={
   story:null,
   y:now.getFullYear(),
   m:now.getMonth(),
-  sel:null,
+  sel:todayIso,
   sheet:null,
   steps:[],
   places:[],
@@ -310,14 +312,14 @@ function detail(){
   const list=dayEvents(iso);
   const lock=st.offline||iso>todayIso?' disabled':'';
   const sub=list.length?list.length+(list.length===1?' atto':' atti'):'Niente ancora';
-  let h='<div class="sh-hd"><div class="sh-tt">'+dateTitle(iso)+'<small>'+sub+'</small></div><button class="sh-x" data-act="close" aria-label="Chiudi">×</button></div><div class="sh-bd">';
+  let h='<section class="det"><div class="det-hd"><h2>'+dateTitle(iso)+'</h2><small>'+sub+'</small></div>';
   MOMENTS.forEach(m=>{
     const li=list.filter(e=>e.moment===m.k);
     h+='<div class="fb'+(li.length?'':' empty')+'"><div class="fh"><span class="th">'+MIC[m.k]+'</span><b>'+m.label+'</b><small>'+m.range+'</small><span class="sp"></span>'+(li.length?'<span class="ct">'+li.length+'</span>':'')+'<button class="fp" data-act="addin" data-v="'+m.k+'" aria-label="Aggiungi in '+m.label.toLowerCase()+'"'+lock+'>+</button></div>'+groupSessions(li).map(sessionHtml).join('')+'</div>';
   });
   const nd=list.filter(e=>!e.moment);
   if(nd.length) h+='<div class="fb"><div class="fh"><span class="th">'+MIC.nd+'</span><b>Senza momento</b><span class="sp"></span><span class="ct">'+nd.length+'</span></div>'+groupSessions(nd).map(sessionHtml).join('')+'</div>';
-  return h+'</div><div class="sh-ft"><button class="cta" data-act="goadd"'+lock+'>+ Aggiungi</button></div>';
+  return h+'<button class="cta" data-act="goadd"'+lock+'>+ Aggiungi a questo giorno</button></section>';
 }
 
 function addPanel(){
@@ -1086,6 +1088,13 @@ function retryBar(){
   return st.loadErr?'<div class="banner" role="alert">'+esc(st.loadErr)+'<button class="link" data-act="retry">Riprova</button></div>':'';
 }
 
+function coinHtml(iso){
+  const c=coinOf(st.events,iso,st.filter);
+  const ring=ringSegments(c.acts.length,25.5).map((g,i)=>'<circle cx="27" cy="27" r="25.5" stroke="'+(c.acts.length>1?'var(--c-'+c.acts[i]+')':'var(--gold)')+'" stroke-dasharray="'+g.dash.toFixed(2)+' '+g.rest.toFixed(2)+'" stroke-dashoffset="'+g.offset.toFixed(2)+'"/>').join('');
+  const items=c.items.map(x=>'<span class="it">'+icon(x.type)+(x.n>1?'<em>'+x.n+'</em>':'')+'</span>').join('')+(c.more?'<span class="it more">+'+c.more+'</span>':'');
+  return '<span class="coin" style="--cc:var(--c-'+c.types[0]+');--c2:var(--c-'+(c.types[1]||c.types[0])+')"><svg class="ring" viewBox="0 0 54 54" aria-hidden="true">'+ring+'</svg><span class="set s'+Math.min(c.items.length+(c.more?1:0),4)+'">'+items+'</span></span>';
+}
+
 function calParts(){
   const sk=!st.fromCache&&(st.loading||!!st.loadErr);
   const stats=monthStats(sk?[]:st.events);
@@ -1112,13 +1121,14 @@ function calParts(){
     const types=typesOnDay(st.events,id);
     const cnt=countsOnDay(st.events,id);
     const dim=st.filter&&types.length&&!types.includes(st.filter);
-    const n=types.reduce((a,t)=>a+cnt[t],0);
-    const cls=(types.length?' has':'')+(n>=5?' v3':n>=3?' v2':n>=1?' v1':'')+(id===todayIso?' today':'')+(id>todayIso?' fut':'')+(dim?' dim':'');
-    h+='<button class="cell'+cls+'" data-act="day" data-iso="'+id+'" aria-label="'+d+' '+MESI[st.m]+(types.length?': '+types.map(t=>t+(cnt[t]>1?' x'+cnt[t]:'')).join(', '):'')+'"><span class="num">'+d+'</span><span class="ics">'+(types.length>4?types.slice(0,3):types).map(t=>'<span class="icn">'+icon(t,'sm')+(cnt[t]>1?'<i>'+cnt[t]+'</i>':'')+'</span>').join('')+(types.length>4?'<span class="more">+'+(types.length-3)+'</span>':'')+'</span></button>';
+    const cls=(types.length?' has':'')+(id===todayIso?' today':'')+(id>todayIso?' fut':'')+(dim?' dim':'');
+    h+='<button class="cell'+cls+'" data-act="day" data-iso="'+id+'" aria-label="'+d+' '+MESI[st.m]+(types.length?': '+types.map(t=>t+(cnt[t]>1?' x'+cnt[t]:'')).join(', '):'')+'">'+(types.length?coinHtml(id):'')+'<span class="num">'+d+'</span></button>';
   }
   if(sk) for(let d=1;d<=days;d++) h+='<span class="cell sk-cell"><span class="num">'+d+'</span><span class="sk sk-ic"></span></span>';
   h+='</div>';
   P.push(['grid',h]);
+  const {from,to}=monthRange(st.y,st.m);
+  if(!sk&&st.sel&&st.sel>=from&&st.sel<to) P.push(['det',detail()]);
   return P;
 }
 
@@ -1241,12 +1251,13 @@ function renderApp(){
   const changed=shellPage!==undefined&&page!==shellPage;
   if(page!==shellPage){
     main.replaceChildren();
-    main.className=page==='cal'?'main':'main sx';
+    main.className=page==='cal'?'main med':'main sx';
     main.scrollTop=0;
     shellPage=page;
   }
   phone.classList.toggle('locked',!!st.sheet&&(page!=='settings'||st.sheet==='places'));
   phone.classList.toggle('still',(page==='cal'&&!!st.loadErr)||(page==='stats'&&!st.all&&!!st.allErr));
+  phone.classList.toggle('med',page==='cal');
   sync(main,page==='stats'?statsParts():page==='ideas'?ideasParts():page==='settings'?settingsParts():page==='search'?searchParts():calParts());
   if(changed) fadeIn(main);
   const mKey=st.y+'-'+st.m;
@@ -1265,7 +1276,7 @@ function renderApp(){
   const tb=phone.querySelector(':scope > .tabs');
   if(tb) phone.style.setProperty('--tabh',tb.offsetHeight+'px');
   root.querySelectorAll('.cell.sel').forEach(c=>c.classList.remove('sel'));
-  const open=(page==='cal'&&(st.sheet==='day'||st.sheet==='add'||st.sheet==='ask')&&st.sel)||(st.sheet==='idea'&&!!st.idea)||st.sheet==='places';
+  const open=(page==='cal'&&(st.sheet==='add'||st.sheet==='ask')&&st.sel)||(st.sheet==='idea'&&!!st.idea)||st.sheet==='places';
   if(page!=='stats') st.story=null;
   syncStory(phone,main);
   if(st.focusQa){
@@ -1280,7 +1291,7 @@ function renderApp(){
       phone.insertAdjacentHTML('beforeend','<div class="sheet"></div>');
       sheet=phone.lastElementChild;
     }
-    const h=st.sheet==='places'?placeEditor(st.places,names(),{disabled:st.offline||st.busy,draft:st.placeDraft}):st.sheet==='idea'?ideaPanel():st.sheet==='add'?addPanel():st.sheet==='ask'&&st.ask?askPanel():detail();
+    const h=st.sheet==='places'?placeEditor(st.places,names(),{disabled:st.offline||st.busy,draft:st.placeDraft}):st.sheet==='idea'?ideaPanel():st.sheet==='add'?addPanel():st.ask?askPanel():'';
     if(sheet._h!==h){
       const same=sheet._k===st.sheet;
       const act=document.activeElement;
@@ -1303,9 +1314,26 @@ function renderApp(){
       if(sheet._k!==undefined&&!same) anim(sheet,[{transform:'translateY(24px)',opacity:.5},{transform:'none',opacity:1}],220);
       sheet._k=st.sheet;
     }
-    const c=page==='cal'?main.querySelector('.cell[data-iso="'+st.sel+'"]'):null;
-    if(c) c.classList.add('sel');
   }else if(sheet) closeSheet(sheet);
+  if(page==='cal') markDay(main,mKey);
+}
+
+let poppedMonth;
+function markDay(main,mKey){
+  const c=main.querySelector('.cell[data-iso="'+st.sel+'"]');
+  if(c) c.classList.add('sel');
+  if(poppedMonth!==mKey&&main.querySelector('.coin')){
+    main.querySelector('.grid').classList.add('pop');
+    poppedMonth=mKey;
+  }
+  if(!st.showDet) return;
+  const det=main.querySelector('.det');
+  if(!det) return;
+  st.showDet=false;
+  const box=main.getBoundingClientRect();
+  const r=det.getBoundingClientRect();
+  const hidden=Math.min(r.bottom-box.bottom+parseFloat(getComputedStyle(main).paddingBottom),r.top-box.top-8);
+  if(hidden>0) main.scrollBy({top:hidden,behavior:reduceMotion()?'auto':'smooth'});
 }
 
 function hideSplash(){
@@ -1561,7 +1589,7 @@ async function applyEdit(id,patch,places){
   for(const {ids,place} of places) (await api.updateEvents(ids,place)).forEach(r=>patchEvent(r.id,r));
   persist();
   const date=rows[0].event_date;
-  st.sel=date;st.sheet='day';st.open=null;st.editId=null;
+  st.sel=date;st.sheet=null;st.open=null;st.editId=null;
   const {from,to}=monthRange(st.y,st.m);
   if(date<from||date>=to){
     const [yy,mm]=date.split('-').map(Number);
@@ -1640,25 +1668,27 @@ async function handle(act,t){
     render();
     return;
   }
-  if(act==='day'){st.sel=t.dataset.iso;st.sheet='day';st.open=null;st.error='';}
+  if(act==='day'){st.sel=t.dataset.iso;st.open=null;st.error='';st.showDet=true;}
   else if(act==='close'){st.sheet=null;st.open=null;st.error='';}
   else if(act==='settings'){st.page='settings';st.sheet=null;st.error='';st.editName=null;}
   else if(act==='prev'||act==='next'){
     const dt=new Date(st.y,st.m+(act==='prev'?-1:1),1);
     slideDir=act==='prev'?-1:1;
     st.y=dt.getFullYear();st.m=dt.getMonth();st.error='';
+    const {from,to}=monthRange(st.y,st.m);
+    if(todayIso>=from&&todayIso<to&&!(st.sel>=from&&st.sel<to)) st.sel=todayIso;
     loadAll();
   }
   else if(act==='today'){
     const cur=st.y*12+st.m;
     const tgt=now.getFullYear()*12+now.getMonth();
     if(cur===tgt) return;
-    st.y=now.getFullYear();st.m=now.getMonth();st.error='';
+    st.y=now.getFullYear();st.m=now.getMonth();st.error='';st.sel=todayIso;
     loadAll();
   }
   else if(act==='plus'){
     if(st.sheet==='places') closePlaces();
-    else if(st.sheet==='add'||st.sheet==='ask'){st.sheet='day';st.open=null;st.ask=null;st.error='';}
+    else if(st.sheet==='add'||st.sheet==='ask'){st.sheet=null;st.open=null;st.ask=null;st.error='';}
     else if(st.sheet==='idea'){st.sheet=null;st.idea=null;st.error='';}
     else st.menu=!st.menu;
   }
@@ -1692,7 +1722,7 @@ async function handle(act,t){
   }
   else if(act==='quick'){
     st.menu=false;
-    if(st.sheet==='add'){st.sheet='day';st.open=null;st.error='';}
+    if(st.sheet==='add'){st.sheet=null;st.open=null;st.error='';}
     else{
       if(st.offline){showError(new Error(OFFLINE_MSG));return;}
       tick();
@@ -1721,7 +1751,7 @@ async function handle(act,t){
   }
   else if(act==='sres'){
     const [yy,mm]=t.dataset.iso.split('-').map(Number);
-    st.page=null;st.sel=t.dataset.iso;st.sheet='day';st.open=null;st.error='';
+    st.page=null;st.sel=t.dataset.iso;st.sheet=null;st.showDet=true;st.open=null;st.error='';
     if(st.y!==yy||st.m!==mm-1){st.y=yy;st.m=mm-1;loadAll();}
   }
   else if(act==='retry-stats'){loadStats();}
@@ -1755,7 +1785,7 @@ async function handle(act,t){
     if(st.sel>todayIso) return;
     startAdd(st.sel,act==='addin'?t.dataset.v:null);
   }
-  else if(act==='cancel'){st.sheet='day';st.open=null;st.editId=null;st.error='';}
+  else if(act==='cancel'){st.sheet=null;st.open=null;st.editId=null;st.error='';}
   else if(act==='edit'){
     const ev=findEvent(t.dataset.id);
     if(ev) startEdit(ev);
@@ -1780,7 +1810,7 @@ async function handle(act,t){
   }
   else if(act==='pl-close'){closePlaces();}
   else if(act==='pl-stat'){st.placeStat=st.placeStat===t.dataset.v?null:t.dataset.v;}
-  else if(act==='ask-close'){st.sheet='day';st.open=null;st.ask=null;}
+  else if(act==='ask-close'){st.sheet=null;st.open=null;st.ask=null;}
   else if(act==='date'){
     st.addDate=t.dataset.v;
     if(!st.addTouched){autoMom();st.addMom=st.addDate===todayIso?st.addAuto:null;}
@@ -2036,7 +2066,7 @@ root.addEventListener('click',async e=>{
   if(st.screen==='app'&&st.sheet&&!e.target.closest('.sheet')&&!e.target.closest('[data-act="close"]')&&!e.target.closest('.upd')&&!e.target.closest('.tabs')&&!e.target.closest('.am')&&!e.target.closest('.amb')&&!e.target.closest('.toast')){
     e.preventDefault();e.stopPropagation();
     if(st.sheet==='places') closePlaces();
-    else st.sheet=st.sheet==='add'||st.sheet==='ask'?'day':null;
+    else st.sheet=null;
     st.open=null;render();return;
   }
   const t=e.target.closest('[data-act]');
